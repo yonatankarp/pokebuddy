@@ -895,6 +895,48 @@ describe('register', () => {
     await ui.unmount()
   })
 
+  test('the app draws the box a page at a time, the buddy and 11 more, and its arrows turn the page', async ($, on) => {
+    const gastly = { species: 92, isShiny: false, personality: 'brave', nickname: null, level: 1, exp: 0 }
+    world(on, { save: { ...pika(), box: Array.from({ length: 25 }, () => gastly) } })
+    on('ui.open', async () => ({ value: { isPlaced: true as const } }))
+    mock.clock(on, { now: NOON })
+    await start($)
+    await $.command.run(run('box'))
+    const ui = await pane($, 'desktop')
+    const has = async (key: string) => (await ui.find({ key })) !== undefined
+    const sprites = async () => (await ui.findAll({ type: 'Svg' })).length
+    // However many are boxed, a drawing carries 12 sprites: the whole box of 139 was 1.5 MB at every press.
+    expect(await ui.find({ type: 'Text', text: '1/3' })).toBeDefined()
+    expect(await sprites()).toBe(12)
+    expect([await has('switch:10'), await has('switch:11')]).toEqual([true, false])
+    await ui.press({ key: 'box-next' })
+    expect(await ui.find({ type: 'Text', text: 'BOX 2' })).toBeDefined()
+    // The buttons keep each Pokémon's place in the whole box, which `/buddy switch` counts by.
+    expect([await has('switch:10'), await has('switch:11'), await has('switch:21'), await has('switch:22')]).toEqual([false, true, true, false])
+    await ui.press({ key: 'release:11' })
+    expect(await ui.find({ type: 'Text', text: /go for good/ })).toBeDefined()
+    await ui.press({ key: 'box-next' })
+    expect(await ui.find({ type: 'Text', text: '3/3' })).toBeDefined()
+    expect(await sprites()).toBe(4)
+    // Past the last page there is none: it stays.
+    await ui.press({ key: 'box-next' })
+    expect(await ui.find({ type: 'Text', text: '3/3' })).toBeDefined()
+    // The release question was left on its page and is not asked again there.
+    await ui.press({ key: 'box-prev' })
+    expect(await ui.find({ type: 'Text', text: 'BOX 2' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /go for good/ })).toBeUndefined()
+    await ui.unmount()
+    // The terminal's rows carry no sprites and stay one list.
+    const rows = await pane($, 'terminal')
+    expect(await rows.find({ type: 'Text', text: /25\. GASTLY  Lv 1/ })).toBeDefined()
+    await rows.unmount()
+    // Typed again, the box opens on its first page.
+    await $.command.run(run('box'))
+    const again = await pane($, 'desktop')
+    expect(await again.find({ type: 'Text', text: 'BOX 1' })).toBeDefined()
+    await again.unmount()
+  })
+
   test('mobile keeps the list-style Pokédex and box, with sprites as Svg; only desktop and the editor draw the cases', async ($, on) => {
     world(on, { save: { ...pika(), box: [{ species: 92, isShiny: false, personality: 'brave', nickname: null, level: 1, exp: 0 }] } })
     on('ui.open', async () => ({ value: { isPlaced: true as const } }))

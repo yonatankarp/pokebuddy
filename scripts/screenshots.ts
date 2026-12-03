@@ -160,7 +160,7 @@ export function renderScene(view: BandView, maxRows: number, columns: number): s
 
 /** The /buddy panel on `view`'s tab, in a rounded frame as the terminal seats a pane. */
 export function renderPanel(view: PanelView): string {
-  const noop = { run: () => {}, tab: () => {}, releasing: () => {}, dex: () => {} }
+  const noop = { run: () => {}, tab: () => {}, releasing: () => {}, box: () => {}, dex: () => {} }
   const framed: Node = { type: 'Box', props: { borderStyle: 'round', borderDimColor: true }, children: [panel(els, view, noop, false) as unknown as Node] }
   const grid = layout(framed)
   return toSvg(grid.rows.map(r => pad(r, grid.w)))
@@ -199,7 +199,7 @@ export function scenes(): Record<string, string> {
   const said = 'Char! Tests are green again, nice work.'
   const view = (over: Partial<BandView>): BandView => ({ save: charmander, bubble: said, showFull: true, evolving: false, ...over })
   const bulbasaur = { ...sceneSave(1, 11, { expBySource: DEBUGGER }), bag: { 'thunder-stone': 1 }, ...boxOf(1, [92, 63, 133]) }
-  const panelView: Omit<PanelView, 'tab'> = { save: bulbasaur, releasing: null, note: null, dex: { page: 0, entry: null }, today: '2026-10-11', columns: 96 }
+  const panelView: Omit<PanelView, 'tab'> = { save: bulbasaur, releasing: null, boxPage: 0, note: null, dex: { page: 0, entry: null }, today: '2026-10-11', columns: 96 }
   return {
     'full.svg': renderScene(view({}), ROWS, COLUMNS),
     // Each picture its own Pokémon, so the README is not one Charmander over and over.

@@ -12,7 +12,7 @@ test('a scene is an SVG with the species name and the icon drawn in pixel rects'
 
 test('the panel draws its buttons as the terminal does: [ label ], or key: label when plain', () => {
   const save = { ...sceneSave(4, 12), box: [{ species: 92, isShiny: false, personality: 'brave' as const, nickname: null, level: 1, exp: 0, lifetimeExp: 0, expBySource: {} }] }
-  const view = { save, releasing: null, note: null, dex: { page: 0, entry: null }, today: '2026-10-11', columns: 96 }
+  const view = { save, releasing: null, boxPage: 0, note: null, dex: { page: 0, entry: null }, today: '2026-10-11', columns: 96 }
   // The SVG writes each word as its own <text>.
   const words = (svg: string) => [...svg.matchAll(/>([^<>]+)<\/text>/g)].map(m => m[1]).join(' ')
   assert.match(words(renderPanel({ ...view, tab: 'box' })), /\[ Make buddy \]/)
@@ -21,7 +21,7 @@ test('the panel draws its buttons as the terminal does: [ label ], or key: label
 
 test('the desktop panel draws the Pokédex case with its lens and the box as cards with their sprites', () => {
   const save = { ...sceneSave(4, 12), box: [{ species: 92, isShiny: false, personality: 'brave' as const, nickname: null, level: 1, exp: 0, lifetimeExp: 0, expBySource: {} }], caught: [4, 7, 92] }
-  const view = { save, releasing: null, note: null, dex: { page: 0, entry: null }, today: '2026-10-11', columns: 96 }
+  const view = { save, releasing: null, boxPage: 0, note: null, dex: { page: 0, entry: null }, today: '2026-10-11', columns: 96 }
   const dex = renderDesktopPanel({ ...view, tab: 'dex' })
   assert.match(dex, /^<svg /)
   assert.match(dex, />POKéDEX</)
@@ -38,7 +38,7 @@ test('the desktop panel draws the Pokédex case with its lens and the box as car
 
 test('the desktop panel in a narrow docked pane keeps every tab inside it', () => {
   const save = { ...sceneSave(3, 32), bag: { 'moon-stone': 10, 'fire-stone': 11, 'water-stone': 5 } as const, caught: [1, 3, 25] }
-  const view = { save, releasing: null, note: null, dex: { page: 0, entry: null }, today: '2026-10-24', columns: 42 }
+  const view = { save, releasing: null, boxPage: 0, note: null, dex: { page: 0, entry: null }, today: '2026-10-24', columns: 42 }
   for (const tab of ['buddy', 'box', 'dex', 'commands'] as const) {
     const svg = renderDesktopPanel({ ...view, tab }, 340)
     // The pane's right edge: the SVG's width less the 16px it pads the panel by.

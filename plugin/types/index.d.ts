@@ -54,6 +54,8 @@ declare module 'claude-code' {
       flashUntil: number
       panelTab: 'buddy' | 'box' | 'dex' | 'commands'
       releasing: number | null
+      /** The page of the app's box, 12 cards at a time. */
+      boxPage: number
       panelNote: string | null
       /** The Pokédex tab: the list page it shows, or the entry open over it, and on the app's case the one its cursor is on. */
       dex: { page: number; entry: number | null; cursor?: number }

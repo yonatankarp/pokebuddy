@@ -21,6 +21,7 @@ const bubbleAtom = atom({ plugin: 'pokebuddy', key: 'bubble' } as const, null)
 const flashAtom = atom({ plugin: 'pokebuddy', key: 'flashUntil' } as const, 0)
 const tabAtom = atom({ plugin: 'pokebuddy', key: 'panelTab' } as const, 'buddy')
 const releasingAtom = atom({ plugin: 'pokebuddy', key: 'releasing' } as const, null)
+const boxAtom = atom({ plugin: 'pokebuddy', key: 'boxPage' } as const, 0)
 const noteAtom = atom({ plugin: 'pokebuddy', key: 'panelNote' } as const, null)
 const dexAtom = atom({ plugin: 'pokebuddy', key: 'dex' } as const, { page: 0, entry: null })
 
@@ -308,6 +309,7 @@ export const register: Register = (on, options) => {
     const typo = isHelp && e.args.trim().toLowerCase() !== 'help' ? `/${COMMAND} ${e.args.trim()} is not a command.` : null
     await update($, noteAtom, () => typo)
     await update($, releasingAtom, () => null)
+    await update($, boxAtom, () => 0)
     await update($, dexAtom, () => (entry === null ? { page: 0, entry: null } : { page: dexPageOf(entry), entry, cursor: entry }))
     await update($, tabAtom, () => tab)
     const opened = await $.ui.open({ id: PANEL, title: 'pokebuddy', focus: true, closeOnEscape: true, holdToasts: true, rows: PANEL_ROWS, columns: PANEL_COLUMNS })
@@ -323,7 +325,7 @@ export const register: Register = (on, options) => {
     if (!save) return <els.Text dimColor>No buddy yet. Send a prompt to meet one.</els.Text>
     const io = commandIO($, isInteractive)
     const view = {
-      save, tab: await read($, tabAtom) as PanelTab, releasing: await read($, releasingAtom),
+      save, tab: await read($, tabAtom) as PanelTab, releasing: await read($, releasingAtom), boxPage: await read($, boxAtom),
       note: await read($, noteAtom), dex: await read($, dexAtom), columns: e.props.bodyColumns, today: localTime(await $.clock.now()).date,
     }
     return panel(els, view, {
@@ -332,6 +334,8 @@ export const register: Register = (on, options) => {
       },
       tab: tab => { void update($, tabAtom, () => tab); void update($, noteAtom, () => null); void update($, releasingAtom, () => null) },
       releasing: index => { void update($, releasingAtom, () => index) },
+      // A release question on the page left would be asked out of sight: turning the page drops it.
+      box: page => { void update($, boxAtom, () => page); void update($, releasingAtom, () => null) },
       dex: dex => { void update($, dexAtom, () => dex) },
     }, e.surface !== 'terminal', e.surface === 'desktop' || e.surface === 'vscode')
   })
