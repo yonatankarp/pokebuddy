@@ -15,11 +15,11 @@ export type PanelTab = 'buddy' | 'box' | 'dex' | 'commands'
 export type PanelElements = Pick<Elements['terminal'], 'Box' | 'Text' | 'Button'> & Partial<Pick<Elements['desktop'], 'Svg' | 'Markdown'>>
 /** The Pokédex tab: the list page it shows, or the entry open over it, and on the app's case the one its cursor is on. */
 export type DexView = { page: number; entry: number | null; cursor?: number }
-/** What the panel draws: the save, the tab, a box entry waiting on a release confirm, the Pokédex, the last action's reply. */
-export type PanelView = { save: Save; tab: PanelTab; releasing: number | null; note: string | null; dex: DexView; today: string; columns: number }
-/** What a press does: run a `/buddy` sub-command, change tab, ask or drop a release confirm, move in the Pokédex. */
+/** What the panel draws: the save, the tab, a box entry waiting on a release confirm, the page of the app's box, the Pokédex, the last action's reply. */
+export type PanelView = { save: Save; tab: PanelTab; releasing: number | null; boxPage: number; note: string | null; dex: DexView; today: string; columns: number }
+/** What a press does: run a `/buddy` sub-command, change tab, ask or drop a release confirm, turn the box's page, move in the Pokédex. */
 export type PanelActions = {
-  run: (args: string) => void; tab: (tab: PanelTab) => void; releasing: (index: number | null) => void; dex: (dex: DexView) => void
+  run: (args: string) => void; tab: (tab: PanelTab) => void; releasing: (index: number | null) => void; box: (page: number) => void; dex: (dex: DexView) => void
 }
 
 const TABS: [PanelTab, string][] = [['buddy', 'Buddy'], ['box', 'Box'], ['dex', 'Pokédex'], ['commands', 'Help']]
@@ -270,9 +270,17 @@ const typeBadges = ({ Box, Text }: PanelElements, types: readonly PokemonType[])
 // The square each box card seats its sprite in, so every card has its name and buttons at the same height.
 const CARD_SLOT = 96
 
-/** The app's box: a PC box, a card per Pokémon on the wallpaper, the buddy's first. */
-function pcBox(els: PanelElements, { save, releasing }: PanelView, act: PanelActions) {
+// A page of the app's box is the buddy's card and 11 more: 12 fill rows of 2, 3, 4 or 6. Each card carries its sprite,
+// so the whole box in one drawing (139 Pokémon) was 1.5 MB at every redraw and press, and the panel stopped answering.
+const BOX_PAGE = 11
+
+/** The app's box: a PC box, a card per Pokémon on the wallpaper, the buddy's first, a page of the box at a time. */
+function pcBox(els: PanelElements, { save, releasing, boxPage }: PanelView, act: PanelActions) {
   const { Box, Text, Button } = els
+  const pages = Math.max(Math.ceil(save.box.length / BOX_PAGE), 1)
+  const page = Math.min(Math.max(boxPage, 0), pages - 1)
+  // Each with its place in the whole box: what its buttons and `/buddy switch` count by.
+  const shown = save.box.map((m, i) => [m, i] as const).slice(page * BOX_PAGE, (page + 1) * BOX_PAGE)
   const card = (key: string, m: Save | Save['box'][number], isBuddy: boolean, acts: RenderChildren) => (
     <Box key={key} flexDirection="column" alignItems="center" width={26} marginRight={1} marginBottom={1} paddingX={1}
       backgroundColor={WHITE} borderStyle="round" borderColor={isBuddy ? CASE : PC_EDGE}>
@@ -285,12 +293,20 @@ function pcBox(els: PanelElements, { save, releasing }: PanelView, act: PanelAct
   return [
     <Box key="pc" flexDirection="column" backgroundColor={PC_WALL} borderStyle="round" borderColor={PC_EDGE} padding={1}>
       <Box key="head" flexDirection="row" justifyContent="space-between" backgroundColor={WHITE} borderStyle="round" borderColor={PC_EDGE} paddingX={1}>
-        <Text key="t" bold color={INK}>BOX 1</Text>
+        <Text key="t" bold color={INK}>{`BOX ${page + 1}`}</Text>
         <Text key="n" color={FADED}>{save.box.length === 0 ? 'empty' : `${save.box.length} Pokémon`}</Text>
       </Box>
+      {/* Over the cards, so the next page is a press away without scrolling past twelve of them. */}
+      {pages > 1 && (
+        <Box key="pager" flexDirection="row" alignItems="center" justifyContent="center" marginTop={1}>
+          <Box key="prev" marginRight={1}><Button key="box-prev" hotkey="p" dimColor={page === 0} onPress={() => act.box(Math.max(page - 1, 0))}>◀</Button></Box>
+          <Box key="at" marginRight={1}><Text color={INK}>{`${page + 1}/${pages}`}</Text></Box>
+          <Button key="box-next" hotkey="n" dimColor={page === pages - 1} onPress={() => act.box(Math.min(page + 1, pages - 1))}>▶</Button>
+        </Box>
+      )}
       <Box key="cards" flexDirection="row" flexWrap="wrap" marginTop={1}>
         {card('buddy', save, true, <Text key="note" color={FADED}>Earning EXP</Text>)}
-        {save.box.map((m, i) => card(`m-${i}`, m, false, releasing === i ? [
+        {shown.map(([m, i]) => card(`m-${i}`, m, false, releasing === i ? [
           <Box key="ask" width="100%" justifyContent="center"><Text color={INK}>Let it go for good?</Text></Box>,
           <Box key="yes" marginRight={1}><Button key="release-yes" variant="primary" onPress={() => { act.releasing(null); act.run(`release ${i + 1} confirm`) }}>Release</Button></Box>,
           <Button key="release-no" onPress={() => act.releasing(null)}>Keep</Button>,

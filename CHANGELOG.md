@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.6 (2026-12-03)
+
+- The Box tab in the desktop app and VS Code now shows a page at a time: your buddy and 11 Pokémon from the box, with ◀ ▶ over the cards to turn it. It drew the whole box at once, every Pokémon with its sprite, so a box of 139 made each redraw 1.5 MB: a typed `/buddy box` took a long time to show, and clicks on the tabs and buttons did nothing. A page of that box is about 145 KB, and the clicks work again. `/buddy box` opens on the first page, and the terminal's list, which has no sprites, is unchanged.
+
 ## 1.5.5 (2026-11-19)
 
 - Skills no longer max out halfway through the game. Each was the square root of its EXP, so 9,801 EXP of one kind of work reached 99, a fraction of what level 30 takes, and most skills of a level-50 Pokémon sat at 99. Now each is the cube root, the curve levels climb, so 99 takes about 970,000 EXP of one kind of work. Existing skills drop to match (a 99 from 50,000 EXP is now 36), and so do their EXP bonus and their pull on wild Pokémon. No EXP is lost.

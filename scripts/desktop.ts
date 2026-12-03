@@ -153,7 +153,7 @@ function lay(n: Node, max: number): Laid {
 
 /** The /buddy panel on `view`'s tab as the desktop app draws it, `width` pixels wide, on its dark theme. */
 export function renderDesktopPanel(view: PanelView, width = 640): string {
-  const noop = { run: () => {}, tab: () => {}, releasing: () => {}, dex: () => {} }
+  const noop = { run: () => {}, tab: () => {}, releasing: () => {}, box: () => {}, dex: () => {} }
   const laid = box({ type: 'Box', props: { flexDirection: 'column' }, children: [panel(els, view, noop, true, true)] }, width, width)
   const W = laid.w + PAD * 2, H = laid.h + PAD * 2
   return [
