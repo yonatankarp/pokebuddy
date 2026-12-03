@@ -159,6 +159,18 @@ function buddyTab(els: PanelElements, { save, today }: PanelView, act: PanelActi
   const hints = save.evolution ? [`Evolving into ${species(save.evolution.to).name}!`] : evolutionHints(sp)
   const label = (text: string) => <Box key="label" width={13} flexShrink={0}><Text color={ink?.faded} dimColor={!ink}>{text}</Text></Box>
   const skills = (key: string) => <Box key={key} marginTop={1}>{skillColumns(els, save, color, isApp, ink)}</Box>
+  const actions = (
+    <Box key="actions" flexDirection="row" flexWrap="wrap" marginTop={1}>
+      <Box key="a-feed" marginRight={3}>
+        <Button key="feed" hotkey="f" plain variant={fedToday ? 'secondary' : 'primary'} dimColor={fedToday} onPress={() => act.run('feed')}>
+          {fedToday ? 'Fed today' : 'Feed'}
+        </Button>
+      </Box>
+      <Box key="a-view" marginRight={3}><Button key="toggle" hotkey="v" plain onPress={() => act.run('toggle')}>{save.view === 'full' ? 'Compact view' : 'Full view'}</Button></Box>
+      <Box key="a-speech" marginRight={3}><Button key="quiet" hotkey="m" plain onPress={() => act.run('quiet')}>{save.speechOn ? 'Mute' : 'Unmute'}</Button></Box>
+      {save.evolution && <Box key="a-stop" marginRight={3}><Button key="stop" hotkey="b" plain onPress={() => act.run('stop')}>Stop evolving</Button></Box>}
+    </Box>
+  )
   const tab = [
     // The app gives no width to stack by, so on the case the facts wrap under the sprite where they do not fit beside it.
     <Box key="top" flexDirection="row" flexWrap={isCase ? 'wrap' : undefined} alignItems={isCase ? 'flex-start' : undefined}>
@@ -188,16 +200,7 @@ function buddyTab(els: PanelElements, { save, today }: PanelView, act: PanelActi
     // Too narrow for the bars beside the sprite: they go under it, full width.
     ...(isNarrow ? [skills('skills')] : []),
     // The buttons come before the bag and stones: an inline pane is short, and what it cuts off should be the reading.
-    <Box key="actions" flexDirection="row" flexWrap="wrap" marginTop={1}>
-      <Box key="a-feed" marginRight={3}>
-        <Button key="feed" hotkey="f" plain variant={fedToday ? 'secondary' : 'primary'} dimColor={fedToday} onPress={() => act.run('feed')}>
-          {fedToday ? 'Fed today' : 'Feed'}
-        </Button>
-      </Box>
-      <Box key="a-view" marginRight={3}><Button key="toggle" hotkey="v" plain onPress={() => act.run('toggle')}>{save.view === 'full' ? 'Compact view' : 'Full view'}</Button></Box>
-      <Box key="a-speech" marginRight={3}><Button key="quiet" hotkey="m" plain onPress={() => act.run('quiet')}>{save.speechOn ? 'Mute' : 'Unmute'}</Button></Box>
-      {save.evolution && <Box key="a-stop" marginRight={3}><Button key="stop" hotkey="b" plain onPress={() => act.run('stop')}>Stop evolving</Button></Box>}
-    </Box>,
+    ...(isCase ? [] : [actions]),
     // The stones wrap in a column of their own, so a second line starts beside the label, not under it.
     <Box key="bag" flexDirection="row" marginTop={1}>
       {label('Bag')}
@@ -235,10 +238,13 @@ function buddyTab(els: PanelElements, { save, today }: PanelView, act: PanelActi
       </Box>
     </Box>,
   ]
-  // The app's buddy is on a summary screen, as the Game Boy shows one: the Pokédex's screen, framed in ink.
-  return isCase
-    ? [<Box key="screen" flexDirection="column" backgroundColor={SCREEN} borderStyle="round" borderColor={INK} paddingX={2} paddingY={1}>{tab}</Box>]
-    : tab
+  // The app's buddy is on a summary screen, as the Game Boy shows one: the Pokédex's screen, framed in ink. Its buttons go
+  // over the screen, still first: the app draws a button in white on a clear fill, unseen on the light screen.
+  if (!isCase) return tab
+  return [
+    <Box key="over" flexDirection="column" marginBottom={1}>{actions}</Box>,
+    <Box key="screen" flexDirection="column" backgroundColor={SCREEN} borderStyle="round" borderColor={INK} paddingX={2} paddingY={1}>{tab}</Box>,
+  ]
 }
 
 function boxTab({ Box, Text, Button }: PanelElements, { save, releasing }: PanelView, act: PanelActions, isNarrow: boolean) {
@@ -306,30 +312,33 @@ function pcBox(els: PanelElements, { save, releasing, boxPage, boxByNo = false, 
     <Button key={key} {...(hotkey ? { hotkey } : {})} onPress={() => act.box((page + by + pages) % pages)}>{label}</Button>
   )
   // 23 wide, three cards and their margins fit the app's 640 px panel; a narrower one wraps them to two or one.
-  const card = (key: string, m: Save | Save['box'][number], isBuddy: boolean, acts: RenderChildren) => (
-    <Box key={key} flexDirection="column" alignItems="center" width={23} marginRight={1} marginBottom={1} paddingX={1}
-      backgroundColor={WHITE} borderStyle="round" borderColor={isBuddy ? CASE : PC_EDGE}>
-      {speciesArt(els, species(m.species), m.isShiny, true, 3, CARD_SLOT)}
-      <Text key="name" bold color={INK} wrap="truncate-end">{monName(m)}</Text>
-      <Text key="lv" color={isBuddy ? CASE : FADED}>{isBuddy ? `Buddy · Lv ${m.level}` : `Lv ${m.level}`}</Text>
-      <Box key="acts" flexDirection="row" flexWrap="wrap" justifyContent="center" marginTop={1}>{acts}</Box>
+  // The buttons sit under the white card, on the wall: the app draws its buttons in white on a clear fill, unseen on white.
+  const card = (key: string, m: Save | Save['box'][number], isBuddy: boolean, line: RenderChildren, acts: RenderChildren) => (
+    <Box key={key} flexDirection="column" alignItems="center" width={23} marginRight={1} marginBottom={1}>
+      <Box key="face" flexDirection="column" alignItems="center" width="100%" paddingX={1}
+        backgroundColor={WHITE} borderStyle="round" borderColor={isBuddy ? CASE : PC_EDGE}>
+        {speciesArt(els, species(m.species), m.isShiny, true, 3, CARD_SLOT)}
+        <Text key="name" bold color={INK} wrap="truncate-end">{monName(m)}</Text>
+        <Text key="lv" color={isBuddy ? CASE : FADED}>{isBuddy ? `Buddy · Lv ${m.level}` : `Lv ${m.level}`}</Text>
+        {line}
+      </Box>
+      {acts && <Box key="acts" flexDirection="row" flexWrap="wrap" justifyContent="center" marginTop={1}>{acts}</Box>}
     </Box>
   )
   return [
     <Box key="pc" flexDirection="column" backgroundColor={PC_WALL} borderStyle="round" borderColor={PC_EDGE} padding={1}>
-      {/* The games' box header: the arrows either side of the box's name, so turning the page needs no row of its own. */}
-      <Box key="head" flexDirection="row" flexWrap="wrap" alignItems="center" justifyContent="space-between" backgroundColor={WHITE} borderStyle="round" borderColor={PC_EDGE} paddingX={1}>
-        <Box key="name" flexDirection="row" alignItems="center">
-          {pages > 1 && <Box key="prev" marginRight={1}>{turn('box-prev', -1, '◀', 'p')}</Box>}
-          <Text key="t" bold color={INK}>{pages > 1 ? `BOX ${page + 1}/${pages}` : `BOX ${page + 1}`}</Text>
-          {pages > 1 && <Box key="next" marginLeft={1}>{turn('box-next', 1, '▶', 'n')}</Box>}
-        </Box>
+      <Box key="head" flexDirection="row" flexWrap="wrap" justifyContent="space-between" backgroundColor={WHITE} borderStyle="round" borderColor={PC_EDGE} paddingX={1}>
+        <Text key="t" bold color={INK}>{`BOX ${page + 1}`}</Text>
         <Text key="n" color={FADED}>{save.box.length === 0 ? 'empty' : `${save.box.length} Pokémon`}</Text>
       </Box>
-      {/* A row of its own: in the header a narrow pane had no room for it, and the app drops a Button that does not fit.
-          The label names the order a press gives, not the one shown. */}
+      {/* On the wall under the white header, as every button here: see `card`. The sort label names the order a press gives. */}
       {save.box.length > 1 && (
-        <Box key="sort" flexDirection="row" justifyContent="center" marginTop={1}>
+        <Box key="controls" flexDirection="row" flexWrap="wrap" alignItems="center" justifyContent="center" marginTop={1}>
+          {pages > 1 && [
+            <Box key="prev" marginRight={1}>{turn('box-prev', -1, '◀', 'p')}</Box>,
+            <Box key="at" marginRight={1}><Text color={INK}>{`${page + 1}/${pages}`}</Text></Box>,
+            <Box key="next" marginRight={3}>{turn('box-next', 1, '▶', 'n')}</Box>,
+          ]}
           <Button key="box-sort" onPress={() => act.sort(!boxByNo)}>{boxByNo ? 'Sort by catch' : 'Sort by No.'}</Button>
         </Box>
       )}
@@ -341,9 +350,8 @@ function pcBox(els: PanelElements, { save, releasing, boxPage, boxByNo = false, 
         </Box>
       )}
       <Box key="cards" flexDirection="row" flexWrap="wrap" justifyContent="center" marginTop={1}>
-        {card('buddy', save, true, <Text key="note" color={FADED}>Earning EXP</Text>)}
-        {shown.map(([m, i]) => card(`m-${i}`, m, false, releasing === i ? [
-          <Box key="ask" width="100%" justifyContent="center"><Text color={INK}>Let it go for good?</Text></Box>,
+        {card('buddy', save, true, <Text key="note" color={FADED}>Earning EXP</Text>, null)}
+        {shown.map(([m, i]) => card(`m-${i}`, m, false, releasing === i ? <Text key="ask" color={CASE}>Let it go for good?</Text> : null, releasing === i ? [
           <Box key="yes" marginRight={1}><Button key={boxKey('release-yes', m, i)} variant="primary" onPress={() => { act.releasing(null); act.run(`release ${i + 1} confirm`, { index: i, mon: m }) }}>Release</Button></Box>,
           <Button key="release-no" onPress={() => act.releasing(null)}>Keep</Button>,
         ] : [

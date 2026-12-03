@@ -13,7 +13,7 @@ const make = (type: string) => ({ children, ...props }: { children?: unknown }):
 const els = { Box: make('Box'), Text: make('Text'), Button: make('Button'), Svg: make('Svg'), Markdown: make('Markdown') } as unknown as PanelElements
 
 const FONT = 13, CHAR = FONT * 0.6, LINE = 20, CELL = 8, ROW = 12, PAD = 16
-const BG = '#262624', FG = '#e8e6e3', BUTTON = '#3d3c39', PRIMARY = '#d97757', LINK = '#1f5fa8'
+const BG = '#262624', FG = '#e8e6e3', BUTTON = '#ffffff', PRIMARY = '#d97757', LINK = '#1f5fa8'
 // Characters that fit in `px`: the nudge keeps a width summed from these, then taken apart again in floats, from losing one.
 const fits = (px: number) => Math.floor(px / CHAR + 1e-6)
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -54,7 +54,8 @@ function button(n: Node): Laid {
   const primary = n.props.variant === 'primary'
   return {
     w, h, draw: (x, y) => [
-      `<g${n.props.dimColor ? ' opacity="0.5"' : ''}><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="${primary ? PRIMARY : BUTTON}"/>`,
+      // The app's own button is a clear white fill under white text: drawn so here, a button on a light surface shows as unseen.
+      `<g${n.props.dimColor ? ' opacity="0.5"' : ''}><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="${primary ? PRIMARY : BUTTON}"${primary ? '' : ' fill-opacity="0.12"'}/>`,
       `<text x="${x + 10}" y="${y + 16}" fill="${primary ? '#ffffff' : FG}">${esc(label)}</text></g>`,
     ],
   }

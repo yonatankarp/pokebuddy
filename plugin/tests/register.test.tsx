@@ -912,11 +912,11 @@ describe('register', () => {
     const sprites = async () => (await ui.findAll({ type: 'Svg' })).length
     const at = async (text: string) => (await ui.find({ type: 'Text', text })) !== undefined
     // However many are boxed, a drawing carries 12 sprites: the whole box of 139 was 1.5 MB at every press.
-    expect([await at('BOX 1/3'), await at('1/3')]).toEqual([true, true])
+    expect([await at('BOX 1'), await at('1/3')]).toEqual([true, true])
     expect(await sprites()).toBe(12)
     expect([await has(10), await has(11)]).toEqual([true, false])
     await ui.press({ key: 'box-next' })
-    expect(await at('BOX 2/3')).toBe(true)
+    expect(await at('BOX 2')).toBe(true)
     // The buttons keep each Pokémon's place in the whole box, which `/buddy switch` counts by.
     expect([await has(10), await has(11), await has(21), await has(22)]).toEqual([false, true, true, false])
     // The reply is drawn on the page it answers, and turning the page drops it.
@@ -926,17 +926,17 @@ describe('register', () => {
     expect(await ui.find({ type: 'Text', text: /go for good/ })).toBeDefined()
     // The arrows under the cards turn it too.
     await ui.press({ key: 'box-next-foot' })
-    expect(await at('BOX 3/3')).toBe(true)
+    expect(await at('BOX 3')).toBe(true)
     expect(await ui.find({ type: 'Text', text: /your buddy now/ })).toBeUndefined()
     expect(await sprites()).toBe(4)
     // Past the last page is the first, and before the first the last.
     await ui.press({ key: 'box-next' })
-    expect(await at('BOX 1/3')).toBe(true)
+    expect(await at('BOX 1')).toBe(true)
     await ui.press({ key: 'box-prev' })
-    expect(await at('BOX 3/3')).toBe(true)
+    expect(await at('BOX 3')).toBe(true)
     // The release question was left on its page and is not asked again there.
     await ui.press({ key: 'box-prev-foot' })
-    expect(await at('BOX 2/3')).toBe(true)
+    expect(await at('BOX 2')).toBe(true)
     expect(await ui.find({ type: 'Text', text: /go for good/ })).toBeUndefined()
     await ui.unmount()
     // The terminal's rows carry no sprites and stay one list.
@@ -946,7 +946,7 @@ describe('register', () => {
     // Typed again, the box opens on its first page.
     await $.command.run(run('box'))
     const again = await pane($, 'desktop')
-    expect(await again.find({ type: 'Text', text: 'BOX 1/3' })).toBeDefined()
+    expect(await again.find({ type: 'Text', text: 'BOX 1' })).toBeDefined()
     await again.unmount()
   })
 
