@@ -17,10 +17,20 @@ export type PanelElements = Pick<Elements['terminal'], 'Box' | 'Text' | 'Button'
 export type DexView = { page: number; entry: number | null; cursor?: number }
 /** What the panel draws: the save, the tab, a box entry waiting on a release confirm, the page of the app's box, the Pokédex, the last action's reply. */
 export type PanelView = { save: Save; tab: PanelTab; releasing: number | null; boxPage: number; note: string | null; dex: DexView; today: string; columns: number }
-/** What a press does: run a `/buddy` sub-command, change tab, ask or drop a release confirm, turn the box's page, move in the Pokédex. */
+/**
+ * What a press does: run a `/buddy` sub-command, change tab, ask or drop a release confirm, turn the box's page, move in the Pokédex.
+ * A box card's command carries the entry it was drawn with (`at`): it runs only if that entry is still in that place.
+ */
 export type PanelActions = {
-  run: (args: string) => void; tab: (tab: PanelTab) => void; releasing: (index: number | null) => void; box: (page: number) => void; dex: (dex: DexView) => void
+  run: (args: string, at?: { index: number; mon: object }) => void; tab: (tab: PanelTab) => void; releasing: (index: number | null) => void; box: (page: number) => void; dex: (dex: DexView) => void
 }
+
+/**
+ * A box button's key: its place and a tag of the whole entry. A press is found by key in the newest drawing, so one
+ * made on a card that has since moved (a release shifts the rest up) finds nothing, not the Pokémon now in that place.
+ */
+export const boxKey = (kind: 'switch' | 'release' | 'release-yes', m: object, i: number) =>
+  `${kind}:${i}:${[...JSON.stringify(m)].reduce((h, c) => ((h * 33) ^ c.charCodeAt(0)) >>> 0, 5381).toString(36)}`
 
 const TABS: [PanelTab, string][] = [['buddy', 'Buddy'], ['box', 'Box'], ['dex', 'Pokédex'], ['commands', 'Help']]
 // A Pokédex page is two columns of 13, as narrow as the docked pane and 151 in six pages.
@@ -117,7 +127,8 @@ export function panel(els: PanelElements, view: PanelView, act: PanelActions, is
         {!isApp && !isNarrow && <Text key="esc" dimColor>Esc to close</Text>}
       </Box>
       <Box key="body" flexDirection="column" marginTop={1}>{body}</Box>
-      {view.note && (
+      {/* The app's box draws its reply under its header, in sight of the cards. */}
+      {view.note && !(isCase && view.tab === 'box') && (
         <Box key="note" flexDirection="row" marginTop={1}>
           <Text key="mark" color="#f8d030">› </Text>
           <Text key="text">{view.note}</Text>
@@ -242,11 +253,11 @@ function boxTab({ Box, Text, Button }: PanelElements, { save, releasing }: Panel
           <Box key="label" width={isNarrow ? undefined : 30}><Text wrap="truncate-end">{`${i + 1}. ${monName(m)}  Lv ${m.level}`}</Text></Box>
           <Box key="acts" flexDirection="row" marginLeft={isNarrow ? 3 : 0}>{releasing === i ? [
             <Text key="ask" color="#f08030">{isNarrow ? 'Let it go for good? ' : `Let ${m.nickname ?? species(m.species).name} go for good? `}</Text>,
-            <Box key="yes" marginRight={1}><Button key="release-yes" variant="primary" onPress={() => { act.releasing(null); act.run(`release ${i + 1} confirm`) }}>Release</Button></Box>,
+            <Box key="yes" marginRight={1}><Button key={boxKey('release-yes', m, i)} variant="primary" onPress={() => { act.releasing(null); act.run(`release ${i + 1} confirm`, { index: i, mon: m }) }}>Release</Button></Box>,
             <Button key="release-no" onPress={() => act.releasing(null)}>Keep</Button>,
           ] : [
-            <Box key="go" marginRight={1}><Button key={`switch:${i}`} dimColor={save.evolution !== null} onPress={() => { act.releasing(null); act.run(`switch ${i + 1}`) }}>Make buddy</Button></Box>,
-            <Button key={`release:${i}`} dimColor onPress={() => act.releasing(i)}>Release</Button>,
+            <Box key="go" marginRight={1}><Button key={boxKey('switch', m, i)} dimColor={save.evolution !== null} onPress={() => { act.releasing(null); act.run(`switch ${i + 1}`, { index: i, mon: m }) }}>Switch</Button></Box>,
+            <Button key={boxKey('release', m, i)} dimColor onPress={() => act.releasing(i)}>Release</Button>,
           ]}</Box>
         </Box>
       ))),
@@ -275,14 +286,19 @@ const CARD_SLOT = 96
 const BOX_PAGE = 11
 
 /** The app's box: a PC box, a card per Pokémon on the wallpaper, the buddy's first, a page of the box at a time. */
-function pcBox(els: PanelElements, { save, releasing, boxPage }: PanelView, act: PanelActions) {
+function pcBox(els: PanelElements, { save, releasing, boxPage, note }: PanelView, act: PanelActions) {
   const { Box, Text, Button } = els
   const pages = Math.max(Math.ceil(save.box.length / BOX_PAGE), 1)
   const page = Math.min(Math.max(boxPage, 0), pages - 1)
   // Each with its place in the whole box: what its buttons and `/buddy switch` count by.
   const shown = save.box.map((m, i) => [m, i] as const).slice(page * BOX_PAGE, (page + 1) * BOX_PAGE)
+  // The arrows go round: past the last page is the first, so the last is one press from page 1.
+  const turn = (key: string, by: number, label: string, hotkey?: string) => (
+    <Button key={key} {...(hotkey ? { hotkey } : {})} onPress={() => act.box((page + by + pages) % pages)}>{label}</Button>
+  )
+  // 23 wide, three cards and their margins fit the app's 640 px panel; a narrower one wraps them to two or one.
   const card = (key: string, m: Save | Save['box'][number], isBuddy: boolean, acts: RenderChildren) => (
-    <Box key={key} flexDirection="column" alignItems="center" width={26} marginRight={1} marginBottom={1} paddingX={1}
+    <Box key={key} flexDirection="column" alignItems="center" width={23} marginRight={1} marginBottom={1} paddingX={1}
       backgroundColor={WHITE} borderStyle="round" borderColor={isBuddy ? CASE : PC_EDGE}>
       {speciesArt(els, species(m.species), m.isShiny, true, 3, CARD_SLOT)}
       <Text key="name" bold color={INK} wrap="truncate-end">{monName(m)}</Text>
@@ -292,29 +308,41 @@ function pcBox(els: PanelElements, { save, releasing, boxPage }: PanelView, act:
   )
   return [
     <Box key="pc" flexDirection="column" backgroundColor={PC_WALL} borderStyle="round" borderColor={PC_EDGE} padding={1}>
-      <Box key="head" flexDirection="row" justifyContent="space-between" backgroundColor={WHITE} borderStyle="round" borderColor={PC_EDGE} paddingX={1}>
-        <Text key="t" bold color={INK}>{`BOX ${page + 1}`}</Text>
+      {/* The games' box header: the arrows either side of the box's name, so turning the page needs no row of its own. */}
+      <Box key="head" flexDirection="row" alignItems="center" justifyContent="space-between" backgroundColor={WHITE} borderStyle="round" borderColor={PC_EDGE} paddingX={1}>
+        <Box key="name" flexDirection="row" alignItems="center">
+          {pages > 1 && <Box key="prev" marginRight={1}>{turn('box-prev', -1, '◀', 'p')}</Box>}
+          <Text key="t" bold color={INK}>{pages > 1 ? `BOX ${page + 1}/${pages}` : `BOX ${page + 1}`}</Text>
+          {pages > 1 && <Box key="next" marginLeft={1}>{turn('box-next', 1, '▶', 'n')}</Box>}
+        </Box>
         <Text key="n" color={FADED}>{save.box.length === 0 ? 'empty' : `${save.box.length} Pokémon`}</Text>
       </Box>
-      {/* Over the cards, so the next page is a press away without scrolling past twelve of them. */}
-      {pages > 1 && (
-        <Box key="pager" flexDirection="row" alignItems="center" justifyContent="center" marginTop={1}>
-          <Box key="prev" marginRight={1}><Button key="box-prev" hotkey="p" dimColor={page === 0} onPress={() => act.box(Math.max(page - 1, 0))}>◀</Button></Box>
-          <Box key="at" marginRight={1}><Text color={INK}>{`${page + 1}/${pages}`}</Text></Box>
-          <Button key="box-next" hotkey="n" dimColor={page === pages - 1} onPress={() => act.box(Math.min(page + 1, pages - 1))}>▶</Button>
+      {/* The last press's reply, under the header: under the panel it was a page of cards out of sight. */}
+      {note && (
+        <Box key="note" flexDirection="row" marginTop={1} backgroundColor={WHITE} borderStyle="round" borderColor={PC_EDGE} paddingX={1}>
+          <Text key="mark" color={CASE}>› </Text>
+          <Text key="text" color={INK}>{note}</Text>
         </Box>
       )}
-      <Box key="cards" flexDirection="row" flexWrap="wrap" marginTop={1}>
+      <Box key="cards" flexDirection="row" flexWrap="wrap" justifyContent="center" marginTop={1}>
         {card('buddy', save, true, <Text key="note" color={FADED}>Earning EXP</Text>)}
         {shown.map(([m, i]) => card(`m-${i}`, m, false, releasing === i ? [
           <Box key="ask" width="100%" justifyContent="center"><Text color={INK}>Let it go for good?</Text></Box>,
-          <Box key="yes" marginRight={1}><Button key="release-yes" variant="primary" onPress={() => { act.releasing(null); act.run(`release ${i + 1} confirm`) }}>Release</Button></Box>,
+          <Box key="yes" marginRight={1}><Button key={boxKey('release-yes', m, i)} variant="primary" onPress={() => { act.releasing(null); act.run(`release ${i + 1} confirm`, { index: i, mon: m }) }}>Release</Button></Box>,
           <Button key="release-no" onPress={() => act.releasing(null)}>Keep</Button>,
         ] : [
-          <Box key="go" marginRight={1}><Button key={`switch:${i}`} dimColor={save.evolution !== null} onPress={() => { act.releasing(null); act.run(`switch ${i + 1}`) }}>Make buddy</Button></Box>,
-          <Button key={`release:${i}`} dimColor onPress={() => act.releasing(i)}>Release</Button>,
+          <Box key="go" marginRight={1}><Button key={boxKey('switch', m, i)} dimColor={save.evolution !== null} onPress={() => { act.releasing(null); act.run(`switch ${i + 1}`, { index: i, mon: m }) }}>Switch</Button></Box>,
+          <Button key={boxKey('release', m, i)} dimColor onPress={() => act.releasing(i)}>Release</Button>,
         ]))}
       </Box>
+      {/* Again under the cards, so the next page is a press away from the bottom of this one. */}
+      {pages > 1 && (
+        <Box key="foot" flexDirection="row" alignItems="center" justifyContent="center">
+          {turn('box-prev-foot', -1, '◀')}
+          <Box key="at" marginX={1}><Text color={INK}>{`${page + 1}/${pages}`}</Text></Box>
+          {turn('box-next-foot', 1, '▶')}
+        </Box>
+      )}
       {save.box.length === 0 &&
         <Text key="empty" color={INK}>Wild Pokémon turn up as you work: a fixed check, a commit, a session judged 80+, or every 7th day of a feed streak.</Text>}
     </Box>,

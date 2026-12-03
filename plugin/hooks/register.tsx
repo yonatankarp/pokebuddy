@@ -329,13 +329,16 @@ export const register: Register = (on, options) => {
       note: await read($, noteAtom), dex: await read($, dexAtom), columns: e.props.bodyColumns, today: localTime(await $.clock.now()).date,
     }
     return panel(els, view, {
-      run: args => {
-        void runCommand(io, args).catch(() => 'Something went wrong; nothing was changed.').then(text => update($, noteAtom, () => text))
+      run: (args, at) => {
+        // A press on a card drawn before the box changed would act on whoever is now in its place: a release can't be undone.
+        const moved = async () => at !== undefined && JSON.stringify((await io.load())?.box[at.index]) !== JSON.stringify(at.mon)
+        void moved().then(isMoved => isMoved ? `Your box changed meanwhile; nothing was done. /${COMMAND} box lists it now.` : runCommand(io, args))
+          .catch(() => 'Something went wrong; nothing was changed.').then(text => update($, noteAtom, () => text))
       },
       tab: tab => { void update($, tabAtom, () => tab); void update($, noteAtom, () => null); void update($, releasingAtom, () => null) },
       releasing: index => { void update($, releasingAtom, () => index) },
-      // A release question on the page left would be asked out of sight: turning the page drops it.
-      box: page => { void update($, boxAtom, () => page); void update($, releasingAtom, () => null) },
+      // A release question or a reply on the page left would be out of place: turning the page drops both.
+      box: page => { void update($, boxAtom, () => page); void update($, releasingAtom, () => null); void update($, noteAtom, () => null) },
       dex: dex => { void update($, dexAtom, () => dex) },
     }, e.surface !== 'terminal', e.surface === 'desktop' || e.surface === 'vscode')
   })
