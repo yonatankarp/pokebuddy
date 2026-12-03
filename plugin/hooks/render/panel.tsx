@@ -324,12 +324,15 @@ function pcBox(els: PanelElements, { save, releasing, boxPage, boxByNo = false, 
           <Text key="t" bold color={INK}>{pages > 1 ? `BOX ${page + 1}/${pages}` : `BOX ${page + 1}`}</Text>
           {pages > 1 && <Box key="next" marginLeft={1}>{turn('box-next', 1, '▶', 'n')}</Box>}
         </Box>
-        <Box key="right" flexDirection="row" alignItems="center">
-          {/* Names the order a press gives, not the one shown. */}
-          {save.box.length > 1 && <Box key="sort" marginRight={1}><Button key="box-sort" onPress={() => act.sort(!boxByNo)}>{boxByNo ? 'Sort by catch' : 'Sort by No.'}</Button></Box>}
-          <Text key="n" color={FADED}>{save.box.length === 0 ? 'empty' : `${save.box.length} Pokémon`}</Text>
-        </Box>
+        <Text key="n" color={FADED}>{save.box.length === 0 ? 'empty' : `${save.box.length} Pokémon`}</Text>
       </Box>
+      {/* A row of its own: in the header a narrow pane had no room for it, and the app drops a Button that does not fit.
+          The label names the order a press gives, not the one shown. */}
+      {save.box.length > 1 && (
+        <Box key="sort" flexDirection="row" justifyContent="center" marginTop={1}>
+          <Button key="box-sort" onPress={() => act.sort(!boxByNo)}>{boxByNo ? 'Sort by catch' : 'Sort by No.'}</Button>
+        </Box>
+      )}
       {/* The last press's reply, under the header: under the panel it was a page of cards out of sight. */}
       {note && (
         <Box key="note" flexDirection="row" marginTop={1} backgroundColor={WHITE} borderStyle="round" borderColor={PC_EDGE} paddingX={1}>
