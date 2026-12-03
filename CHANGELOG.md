@@ -8,6 +8,8 @@
   - What a click did now shows under the box's header, in sight of the cards, instead of below them all. Turning the page clears it.
   - ◀ ▶ sit either side of `BOX 1/13` in the header and again under the cards, and they go round: past the last page is the first.
   - Three cards fit in a row where two did, so a page is four rows, not six.
+  - **Sort by No.** in the header shows the box in Pokédex order, so duplicates sit side by side, the highest level of each first; **Sort by catch** goes back. Only the order on screen changes: the box and the numbers `/buddy switch` counts by stay as they are.
+  - Release is no longer dimmed, so it no longer looks disabled. Its question still comes before anything is let go.
 
 ## 1.5.6 (2026-12-03)
 

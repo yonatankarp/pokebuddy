@@ -15,14 +15,20 @@ export type PanelTab = 'buddy' | 'box' | 'dex' | 'commands'
 export type PanelElements = Pick<Elements['terminal'], 'Box' | 'Text' | 'Button'> & Partial<Pick<Elements['desktop'], 'Svg' | 'Markdown'>>
 /** The Pokédex tab: the list page it shows, or the entry open over it, and on the app's case the one its cursor is on. */
 export type DexView = { page: number; entry: number | null; cursor?: number }
-/** What the panel draws: the save, the tab, a box entry waiting on a release confirm, the page of the app's box, the Pokédex, the last action's reply. */
-export type PanelView = { save: Save; tab: PanelTab; releasing: number | null; boxPage: number; note: string | null; dex: DexView; today: string; columns: number }
 /**
- * What a press does: run a `/buddy` sub-command, change tab, ask or drop a release confirm, turn the box's page, move in the Pokédex.
- * A box card's command carries the entry it was drawn with (`at`): it runs only if that entry is still in that place.
+ * What the panel draws: the save, the tab, a box entry waiting on a release confirm, the page of the app's box and whether it is
+ * in Pokédex order, the Pokédex, the last action's reply.
+ */
+export type PanelView = {
+  save: Save; tab: PanelTab; releasing: number | null; boxPage: number; boxByNo?: boolean; note: string | null; dex: DexView; today: string; columns: number
+}
+/**
+ * What a press does: run a `/buddy` sub-command, change tab, ask or drop a release confirm, turn the box's page or change its
+ * order, move in the Pokédex. A box card's command carries the entry it was drawn with (`at`): it runs only if that entry is still in that place.
  */
 export type PanelActions = {
-  run: (args: string, at?: { index: number; mon: object }) => void; tab: (tab: PanelTab) => void; releasing: (index: number | null) => void; box: (page: number) => void; dex: (dex: DexView) => void
+  run: (args: string, at?: { index: number; mon: object }) => void; tab: (tab: PanelTab) => void; releasing: (index: number | null) => void
+  box: (page: number) => void; sort: (byNo: boolean) => void; dex: (dex: DexView) => void
 }
 
 /**
@@ -286,12 +292,15 @@ const CARD_SLOT = 96
 const BOX_PAGE = 11
 
 /** The app's box: a PC box, a card per Pokémon on the wallpaper, the buddy's first, a page of the box at a time. */
-function pcBox(els: PanelElements, { save, releasing, boxPage, note }: PanelView, act: PanelActions) {
+function pcBox(els: PanelElements, { save, releasing, boxPage, boxByNo = false, note }: PanelView, act: PanelActions) {
   const { Box, Text, Button } = els
   const pages = Math.max(Math.ceil(save.box.length / BOX_PAGE), 1)
   const page = Math.min(Math.max(boxPage, 0), pages - 1)
-  // Each with its place in the whole box: what its buttons and `/buddy switch` count by.
-  const shown = save.box.map((m, i) => [m, i] as const).slice(page * BOX_PAGE, (page + 1) * BOX_PAGE)
+  // Each with its place in the whole box: what its buttons and `/buddy switch` count by, in whichever order it is shown.
+  const all = save.box.map((m, i) => [m, i] as const)
+  // By Pokédex number, duplicates sit together, the strongest of each first; the box itself keeps its order.
+  if (boxByNo) all.sort(([a, i], [b, j]) => a.species - b.species || b.level - a.level || i - j)
+  const shown = all.slice(page * BOX_PAGE, (page + 1) * BOX_PAGE)
   // The arrows go round: past the last page is the first, so the last is one press from page 1.
   const turn = (key: string, by: number, label: string, hotkey?: string) => (
     <Button key={key} {...(hotkey ? { hotkey } : {})} onPress={() => act.box((page + by + pages) % pages)}>{label}</Button>
@@ -309,13 +318,17 @@ function pcBox(els: PanelElements, { save, releasing, boxPage, note }: PanelView
   return [
     <Box key="pc" flexDirection="column" backgroundColor={PC_WALL} borderStyle="round" borderColor={PC_EDGE} padding={1}>
       {/* The games' box header: the arrows either side of the box's name, so turning the page needs no row of its own. */}
-      <Box key="head" flexDirection="row" alignItems="center" justifyContent="space-between" backgroundColor={WHITE} borderStyle="round" borderColor={PC_EDGE} paddingX={1}>
+      <Box key="head" flexDirection="row" flexWrap="wrap" alignItems="center" justifyContent="space-between" backgroundColor={WHITE} borderStyle="round" borderColor={PC_EDGE} paddingX={1}>
         <Box key="name" flexDirection="row" alignItems="center">
           {pages > 1 && <Box key="prev" marginRight={1}>{turn('box-prev', -1, '◀', 'p')}</Box>}
           <Text key="t" bold color={INK}>{pages > 1 ? `BOX ${page + 1}/${pages}` : `BOX ${page + 1}`}</Text>
           {pages > 1 && <Box key="next" marginLeft={1}>{turn('box-next', 1, '▶', 'n')}</Box>}
         </Box>
-        <Text key="n" color={FADED}>{save.box.length === 0 ? 'empty' : `${save.box.length} Pokémon`}</Text>
+        <Box key="right" flexDirection="row" alignItems="center">
+          {/* Names the order a press gives, not the one shown. */}
+          {save.box.length > 1 && <Box key="sort" marginRight={1}><Button key="box-sort" onPress={() => act.sort(!boxByNo)}>{boxByNo ? 'Sort by catch' : 'Sort by No.'}</Button></Box>}
+          <Text key="n" color={FADED}>{save.box.length === 0 ? 'empty' : `${save.box.length} Pokémon`}</Text>
+        </Box>
       </Box>
       {/* The last press's reply, under the header: under the panel it was a page of cards out of sight. */}
       {note && (
@@ -332,7 +345,8 @@ function pcBox(els: PanelElements, { save, releasing, boxPage, note }: PanelView
           <Button key="release-no" onPress={() => act.releasing(null)}>Keep</Button>,
         ] : [
           <Box key="go" marginRight={1}><Button key={boxKey('switch', m, i)} dimColor={save.evolution !== null} onPress={() => { act.releasing(null); act.run(`switch ${i + 1}`, { index: i, mon: m }) }}>Switch</Button></Box>,
-          <Button key={boxKey('release', m, i)} dimColor onPress={() => act.releasing(i)}>Release</Button>,
+          // Not dimmed: dim reads as disabled, and the question after it is the safety.
+          <Button key={boxKey('release', m, i)} onPress={() => act.releasing(i)}>Release</Button>,
         ]))}
       </Box>
       {/* Again under the cards, so the next page is a press away from the bottom of this one. */}

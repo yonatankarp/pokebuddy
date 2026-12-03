@@ -950,6 +950,28 @@ describe('register', () => {
     await again.unmount()
   })
 
+  test('the app box sorts by Pokédex number on a press, its buttons still acting on the Pokémon each shows', async ($, on) => {
+    const mon = (id: number) => ({ species: id, isShiny: false, personality: 'brave' as const, nickname: null, level: 1, exp: 0 })
+    const store = world(on, { save: { ...pika(), box: [...Array.from({ length: 11 }, () => mon(92)), mon(63)] } })
+    on('ui.open', async () => ({ value: { isPlaced: true as const } }))
+    mock.clock(on, { now: NOON })
+    await start($)
+    await $.command.run(run('box'))
+    const ui = await pane($, 'desktop')
+    const box = () => (store.get('save') as Save).box
+    const abra = (kind: Parameters<typeof boxKey>[0]) => boxKey(kind, box()[11]!, 11)
+    // Caught last, Abra is on page 2; by number (63 before 92) it leads page 1, and the order is the panel's alone.
+    expect(await ui.find({ key: abra('switch') })).toBeUndefined()
+    await ui.press({ key: 'box-sort' })
+    expect(await ui.find({ key: abra('switch') })).toBeDefined()
+    expect(await ui.find({ key: 'box-sort', text: 'Sort by catch' })).toBeDefined()
+    expect(box()[11]!.species).toBe(63)
+    await ui.press({ key: abra('release') })
+    await ui.press({ key: abra('release-yes') })
+    expect(box().map(m => m.species)).toEqual(Array.from({ length: 11 }, () => 92))
+    await ui.unmount()
+  })
+
   test('a box button is keyed by its Pokémon: after a release moves the rest up, an old key finds none', async ($, on) => {
     const mon = (id: number) => ({ species: id, isShiny: false, personality: 'brave' as const, nickname: null, level: 1, exp: 0 })
     const store = world(on, { save: { ...pika(), box: [mon(92), mon(63)] } })

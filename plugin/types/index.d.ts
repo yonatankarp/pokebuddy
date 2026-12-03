@@ -56,6 +56,8 @@ declare module 'claude-code' {
       releasing: number | null
       /** The page of the app's box, 12 cards at a time. */
       boxPage: number
+      /** Whether the app's box shows its Pokémon by Pokédex number, so duplicates sit together, rather than in the order caught. */
+      boxByNo: boolean
       panelNote: string | null
       /** The Pokédex tab: the list page it shows, or the entry open over it, and on the app's case the one its cursor is on. */
       dex: { page: number; entry: number | null; cursor?: number }
