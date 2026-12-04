@@ -22,6 +22,7 @@ const flashAtom = atom({ plugin: 'pokebuddy', key: 'flashUntil' } as const, 0)
 const tabAtom = atom({ plugin: 'pokebuddy', key: 'panelTab' } as const, 'buddy')
 const releasingAtom = atom({ plugin: 'pokebuddy', key: 'releasing' } as const, null)
 const boxAtom = atom({ plugin: 'pokebuddy', key: 'boxPage' } as const, 0)
+const boxByNoAtom = atom({ plugin: 'pokebuddy', key: 'boxByNo' } as const, false)
 const noteAtom = atom({ plugin: 'pokebuddy', key: 'panelNote' } as const, null)
 const dexAtom = atom({ plugin: 'pokebuddy', key: 'dex' } as const, { page: 0, entry: null })
 
@@ -325,17 +326,24 @@ export const register: Register = (on, options) => {
     if (!save) return <els.Text dimColor>No buddy yet. Send a prompt to meet one.</els.Text>
     const io = commandIO($, isInteractive)
     const view = {
-      save, tab: await read($, tabAtom) as PanelTab, releasing: await read($, releasingAtom), boxPage: await read($, boxAtom),
+      save, tab: await read($, tabAtom) as PanelTab, releasing: await read($, releasingAtom), boxPage: await read($, boxAtom), boxByNo: await read($, boxByNoAtom),
       note: await read($, noteAtom), dex: await read($, dexAtom), columns: e.props.bodyColumns, today: localTime(await $.clock.now()).date,
     }
     return panel(els, view, {
-      run: args => {
-        void runCommand(io, args).catch(() => 'Something went wrong; nothing was changed.').then(text => update($, noteAtom, () => text))
+      run: (args, at) => {
+        // A press on a card drawn before the box changed would act on whoever is now in its place: a release can't be undone.
+        const moved = async () => at !== undefined && JSON.stringify((await io.load())?.box[at.index]) !== JSON.stringify(at.mon)
+        void moved().then(isMoved => isMoved ? `Your box changed meanwhile; nothing was done. /${COMMAND} box lists it now.` : runCommand(io, args))
+          .catch(() => 'Something went wrong; nothing was changed.').then(text => update($, noteAtom, () => text))
       },
       tab: tab => { void update($, tabAtom, () => tab); void update($, noteAtom, () => null); void update($, releasingAtom, () => null) },
       releasing: index => { void update($, releasingAtom, () => index) },
-      // A release question on the page left would be asked out of sight: turning the page drops it.
-      box: page => { void update($, boxAtom, () => page); void update($, releasingAtom, () => null) },
+      // A release question or a reply on the page left would be out of place: turning the page drops both.
+      box: page => { void update($, boxAtom, () => page); void update($, releasingAtom, () => null); void update($, noteAtom, () => null) },
+      // A new order starts on its first page, the same as a typed `/buddy box`.
+      sort: byNo => {
+        void update($, boxByNoAtom, () => byNo); void update($, boxAtom, () => 0); void update($, releasingAtom, () => null); void update($, noteAtom, () => null)
+      },
       dex: dex => { void update($, dexAtom, () => dex) },
     }, e.surface !== 'terminal', e.surface === 'desktop' || e.surface === 'vscode')
   })

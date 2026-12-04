@@ -160,7 +160,7 @@ export function renderScene(view: BandView, maxRows: number, columns: number): s
 
 /** The /buddy panel on `view`'s tab, in a rounded frame as the terminal seats a pane. */
 export function renderPanel(view: PanelView): string {
-  const noop = { run: () => {}, tab: () => {}, releasing: () => {}, box: () => {}, dex: () => {} }
+  const noop = { run: () => {}, tab: () => {}, releasing: () => {}, box: () => {}, sort: () => {}, dex: () => {} }
   const framed: Node = { type: 'Box', props: { borderStyle: 'round', borderDimColor: true }, children: [panel(els, view, noop, false) as unknown as Node] }
   const grid = layout(framed)
   return toSvg(grid.rows.map(r => pad(r, grid.w)))

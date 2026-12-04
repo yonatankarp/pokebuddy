@@ -5,7 +5,8 @@ import { ENCOUNTERS_PER_DAY } from '../hooks/collection'
 import { COMMAND, EVOLVE_MS } from '../hooks/config'
 import { species } from '../hooks/data/dex'
 import { expForLevel } from '../hooks/exp'
-import { freshSave } from '../hooks/state'
+import { boxKey } from '../hooks/render/panel'
+import { freshSave, type Save } from '../hooks/state'
 
 const usage = { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }
 let toasts: string[] = []
@@ -883,47 +884,59 @@ describe('register', () => {
     await ui.press({ key: 'dex-data' })
     expect(await ui.find({ type: 'Text', text: 'No.092' })).toBeDefined()
     await ui.press({ key: 'tab:box' })
-    await ui.press({ key: 'switch:0' })
+    const key = (kind: Parameters<typeof boxKey>[0], i: number) => boxKey(kind, (store.get('save') as Save).box[i]!, i)
+    await ui.press({ key: key('switch', 0) })
     expect((store.get('save') as { species: number }).species).toBe(92)
-    await ui.press({ key: 'release:0' })
+    // The reply is drawn in the box, under its header, and the old buddy is named.
+    expect(await ui.find({ type: 'Text', text: /^GASTLY.* is your buddy now\. PIKACHU went to the box\.$/ })).toBeDefined()
+    await ui.press({ key: key('release', 0) })
     expect(await ui.find({ type: 'Text', text: /go for good/ })).toBeDefined()
     await ui.press({ key: 'release-no' })
     expect((store.get('save') as { box: unknown[] }).box).toHaveLength(1)
-    await ui.press({ key: 'release:0' })
-    await ui.press({ key: 'release-yes' })
+    await ui.press({ key: key('release', 0) })
+    await ui.press({ key: key('release-yes', 0) })
     expect((store.get('save') as { box: unknown[] }).box).toHaveLength(0)
     await ui.unmount()
   })
 
-  test('the app draws the box a page at a time, the buddy and 11 more, and its arrows turn the page', async ($, on) => {
+  test('the app draws the box a page at a time, the buddy and 11 more, and its arrows turn the page round', async ($, on) => {
     const gastly = { species: 92, isShiny: false, personality: 'brave', nickname: null, level: 1, exp: 0 }
-    world(on, { save: { ...pika(), box: Array.from({ length: 25 }, () => gastly) } })
+    const store = world(on, { save: { ...pika(), box: Array.from({ length: 25 }, () => gastly) } })
     on('ui.open', async () => ({ value: { isPlaced: true as const } }))
     mock.clock(on, { now: NOON })
     await start($)
     await $.command.run(run('box'))
     const ui = await pane($, 'desktop')
-    const has = async (key: string) => (await ui.find({ key })) !== undefined
+    const key = (kind: Parameters<typeof boxKey>[0], i: number) => boxKey(kind, (store.get('save') as Save).box[i]!, i)
+    const has = async (i: number) => (await ui.find({ key: key('switch', i) })) !== undefined
     const sprites = async () => (await ui.findAll({ type: 'Svg' })).length
+    const at = async (text: string) => (await ui.find({ type: 'Text', text })) !== undefined
     // However many are boxed, a drawing carries 12 sprites: the whole box of 139 was 1.5 MB at every press.
-    expect(await ui.find({ type: 'Text', text: '1/3' })).toBeDefined()
+    expect([await at('BOX 1'), await at('1/3')]).toEqual([true, true])
     expect(await sprites()).toBe(12)
-    expect([await has('switch:10'), await has('switch:11')]).toEqual([true, false])
+    expect([await has(10), await has(11)]).toEqual([true, false])
     await ui.press({ key: 'box-next' })
-    expect(await ui.find({ type: 'Text', text: 'BOX 2' })).toBeDefined()
+    expect(await at('BOX 2')).toBe(true)
     // The buttons keep each Pokémon's place in the whole box, which `/buddy switch` counts by.
-    expect([await has('switch:10'), await has('switch:11'), await has('switch:21'), await has('switch:22')]).toEqual([false, true, true, false])
-    await ui.press({ key: 'release:11' })
+    expect([await has(10), await has(11), await has(21), await has(22)]).toEqual([false, true, true, false])
+    // The reply is drawn on the page it answers, and turning the page drops it.
+    await ui.press({ key: key('switch', 11) })
+    expect(await at('GASTLY is your buddy now. PIKACHU went to the box.')).toBe(true)
+    await ui.press({ key: key('release', 11) })
     expect(await ui.find({ type: 'Text', text: /go for good/ })).toBeDefined()
-    await ui.press({ key: 'box-next' })
-    expect(await ui.find({ type: 'Text', text: '3/3' })).toBeDefined()
+    // The arrows under the cards turn it too.
+    await ui.press({ key: 'box-next-foot' })
+    expect(await at('BOX 3')).toBe(true)
+    expect(await ui.find({ type: 'Text', text: /your buddy now/ })).toBeUndefined()
     expect(await sprites()).toBe(4)
-    // Past the last page there is none: it stays.
+    // Past the last page is the first, and before the first the last.
     await ui.press({ key: 'box-next' })
-    expect(await ui.find({ type: 'Text', text: '3/3' })).toBeDefined()
-    // The release question was left on its page and is not asked again there.
+    expect(await at('BOX 1')).toBe(true)
     await ui.press({ key: 'box-prev' })
-    expect(await ui.find({ type: 'Text', text: 'BOX 2' })).toBeDefined()
+    expect(await at('BOX 3')).toBe(true)
+    // The release question was left on its page and is not asked again there.
+    await ui.press({ key: 'box-prev-foot' })
+    expect(await at('BOX 2')).toBe(true)
     expect(await ui.find({ type: 'Text', text: /go for good/ })).toBeUndefined()
     await ui.unmount()
     // The terminal's rows carry no sprites and stay one list.
@@ -935,6 +948,54 @@ describe('register', () => {
     const again = await pane($, 'desktop')
     expect(await again.find({ type: 'Text', text: 'BOX 1' })).toBeDefined()
     await again.unmount()
+  })
+
+  test('the app box sorts by Pokédex number on a press, its buttons still acting on the Pokémon each shows', async ($, on) => {
+    const mon = (id: number) => ({ species: id, isShiny: false, personality: 'brave' as const, nickname: null, level: 1, exp: 0 })
+    const store = world(on, { save: { ...pika(), box: [...Array.from({ length: 11 }, () => mon(92)), mon(63)] } })
+    on('ui.open', async () => ({ value: { isPlaced: true as const } }))
+    mock.clock(on, { now: NOON })
+    await start($)
+    await $.command.run(run('box'))
+    const ui = await pane($, 'desktop')
+    const box = () => (store.get('save') as Save).box
+    const abra = (kind: Parameters<typeof boxKey>[0]) => boxKey(kind, box()[11]!, 11)
+    // Caught last, Abra is on page 2; by number (63 before 92) it leads page 1, and the order is the panel's alone.
+    expect(await ui.find({ key: abra('switch') })).toBeUndefined()
+    await ui.press({ key: 'box-sort' })
+    expect(await ui.find({ key: abra('switch') })).toBeDefined()
+    expect(await ui.find({ key: 'box-sort', text: 'Sort by catch' })).toBeDefined()
+    expect(box()[11]!.species).toBe(63)
+    await ui.press({ key: abra('release') })
+    await ui.press({ key: abra('release-yes') })
+    expect(box().map(m => m.species)).toEqual(Array.from({ length: 11 }, () => 92))
+    await ui.unmount()
+  })
+
+  test('a box button is keyed by its Pokémon: after a release moves the rest up, an old key finds none', async ($, on) => {
+    const mon = (id: number) => ({ species: id, isShiny: false, personality: 'brave' as const, nickname: null, level: 1, exp: 0 })
+    const store = world(on, { save: { ...pika(), box: [mon(92), mon(63)] } })
+    on('ui.open', async () => ({ value: { isPlaced: true as const } }))
+    mock.clock(on, { now: NOON })
+    await start($)
+    await $.command.run(run('box'))
+    const ui = await pane($, 'desktop')
+    const box = () => (store.get('save') as Save).box
+    const abra = boxKey('release', box()[1]!, 1)
+    expect(await ui.find({ key: abra })).toBeDefined()
+    await ui.press({ key: boxKey('release', box()[0]!, 0) })
+    await ui.press({ key: boxKey('release-yes', box()[0]!, 0) })
+    expect(box().map(m => m.species)).toEqual([63])
+    // Abra moved to the first place: a press drawn before the release no longer reaches whoever is second.
+    expect(await ui.find({ key: abra })).toBeUndefined()
+    expect(await ui.find({ key: boxKey('release', box()[0]!, 0) })).toBeDefined()
+    // Another session changes the box under the drawing: the card's press finds another Pokémon in its place and does nothing.
+    const shown = box()[0]!
+    store.set('save', { ...(store.get('save') as Save), box: [mon(92), shown] })
+    await ui.press({ key: boxKey('switch', shown, 0) })
+    expect((store.get('save') as Save).species).toBe(25)
+    expect(await ui.find({ type: 'Text', text: /changed meanwhile; nothing was done/ })).toBeDefined()
+    await ui.unmount()
   })
 
   test('mobile keeps the list-style Pokédex and box, with sprites as Svg; only desktop and the editor draw the cases', async ($, on) => {
@@ -954,14 +1015,14 @@ describe('register', () => {
   })
 
   test('a narrow terminal pane stacks the box row and asks a shorter release question', async ($, on) => {
-    world(on, { save: { ...pika(), box: [{ species: 92, isShiny: false, personality: 'brave', nickname: null, level: 1, exp: 0 }] } })
+    const store = world(on, { save: { ...pika(), box: [{ species: 92, isShiny: false, personality: 'brave', nickname: null, level: 1, exp: 0 }] } })
     on('ui.open', async () => ({ value: { isPlaced: true as const } }))
     mock.clock(on, { now: NOON })
     await start($)
     await $.command.run(run(''))
     const ui = await pane($, 'terminal', 44)
     await ui.press({ key: 'tab:box' })
-    await ui.press({ key: 'release:0' })
+    await ui.press({ key: boxKey('release', (store.get('save') as Save).box[0]!, 0) })
     expect(await ui.find({ type: 'Text', text: 'Let it go for good? ' })).toBeDefined()
     await ui.unmount()
     const wide = await pane($, 'terminal')
@@ -991,7 +1052,7 @@ describe('register', () => {
     mock.clock(on, { now: NOON })
     await start($)
     expect((await $.command.run(run('box'))).text).toContain('1. GASTLY  Lv 1')
-    expect((await $.command.run(run('switch gastly'))).text).toBe('GASTLY is your buddy now.')
+    expect((await $.command.run(run('switch gastly'))).text).toBe('GASTLY is your buddy now. PIKACHU went to the box.')
     expect((store.get('save') as { species: number; box: { species: number }[] }).box[0]!.species).toBe(25)
     expect((await $.command.run(run('release 1'))).text).toMatch(/go for good.*release 1 confirm/)
     expect((await $.command.run(run('release 1 confirm'))).text).toBe('Bye, PIKACHU!')

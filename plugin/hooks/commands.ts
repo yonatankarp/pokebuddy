@@ -167,14 +167,17 @@ export async function runCommand(io: CommandIO, args: string): Promise<string> {
     }
     case 'switch': {
       let error: string | undefined
+      let was = ''
       const r = await io.mutate(s => {
+        was = monName(s)
         const i = findInBox(s, rest)
         const out = i === null ? { save: s, error: `No Pokémon called "${rest}" in your box. /${COMMAND} box lists them.` } : switchTo(s, i)
         error = out.error
         return { save: out.save }
       })
       if (!r) return io.blockedText()
-      return error ?? `${monName(r.save)} is your buddy now.`
+      // The old buddy takes the new one's place in the box: said, as the card it was clicked on now shows the other.
+      return error ?? `${monName(r.save)} is your buddy now. ${was} went to the box.`
     }
     case 'release': {
       const [which = '', word = ''] = rest.split(/\s+/)

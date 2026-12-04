@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.5.7 (2026-12-03)
+
+- In the desktop app and VS Code, the Box's buttons were invisible: the app draws its buttons in white on a clear fill, and the cards and header are white. Switch and Release now sit under each card on the green wall, and ◀ ▶ and Sort in a row under the header. The Buddy tab's Compact view, Mute and a fed Feed were invisible on its light screen the same way; its buttons now sit over the screen.
+
+- A click in the Box tab no longer risks releasing or switching the wrong Pokémon. A slow redraw could leave a click on a card that had since moved, or on a release question no longer showing. Each button is now tied to its Pokémon and checked against the box before it acts: if that Pokémon has moved, nothing happens and the panel says the box changed. "Make buddy" is now "Switch", as the command is, in the terminal too.
+- `/buddy switch` names who went to the box: "Pikachu is your buddy now. Geodude went to the box."
+- The Box tab in the desktop app and VS Code is easier to click through:
+  - What a click did now shows under the box's header, in sight of the cards, instead of below them all. Turning the page clears it.
+  - ◀ ▶ sit above and below the cards, and they go round: past the last page is the first.
+  - Three cards fit in a row where two did, so a page is four rows, not six.
+  - **Sort by No.** in the header shows the box in Pokédex order, so duplicates sit side by side, the highest level of each first; **Sort by catch** goes back. Only the order on screen changes: the box and the numbers `/buddy switch` counts by stay as they are.
+  - Release is no longer dimmed, so it no longer looks disabled. Its question still comes before anything is let go.
+
 ## 1.5.6 (2026-12-03)
 
 - The Box tab in the desktop app and VS Code now shows a page at a time: your buddy and 11 Pokémon from the box, with ◀ ▶ over the cards to turn it. It drew the whole box at once, every Pokémon with its sprite, so a box of 139 made each redraw 1.5 MB: a typed `/buddy box` took a long time to show, and clicks on the tabs and buttons did nothing. A page of that box is about 145 KB, and the clicks work again. `/buddy box` opens on the first page, and the terminal's list, which has no sprites, is unchanged.

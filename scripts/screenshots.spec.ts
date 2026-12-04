@@ -15,7 +15,7 @@ test('the panel draws its buttons as the terminal does: [ label ], or key: label
   const view = { save, releasing: null, boxPage: 0, note: null, dex: { page: 0, entry: null }, today: '2026-10-11', columns: 96 }
   // The SVG writes each word as its own <text>.
   const words = (svg: string) => [...svg.matchAll(/>([^<>]+)<\/text>/g)].map(m => m[1]).join(' ')
-  assert.match(words(renderPanel({ ...view, tab: 'box' })), /\[ Make buddy \]/)
+  assert.match(words(renderPanel({ ...view, tab: 'box' })), /\[ Switch \]/)
   assert.match(words(renderPanel({ ...view, tab: 'buddy' })), /f: Feed/)
 })
 
@@ -32,7 +32,7 @@ test('the desktop panel draws the Pokédex case with its lens and the box as car
   assert.match(dex, /font-weight="700" text-decoration="underline">CHARMANDER</)
   const box = renderDesktopPanel({ ...view, tab: 'box' })
   assert.match(box, />BOX 1</)
-  assert.match(box, />Make buddy</)
+  assert.match(box, />Switch</)
   assert.equal(box.match(/<svg x=/g)?.length, 2)
 })
 
