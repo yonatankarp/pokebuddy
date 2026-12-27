@@ -152,6 +152,34 @@ describe('signalsFromTool hardening', () => {
     expect(run('git log -3; cat notes.txt', '[main 1a2b3c4] an old commit')).toEqual(['tool'])
     expect(run('git commit -m x; git commit -m y', '[main 1a2b3c4] x')).toEqual(['tool', 'commit'])
   })
+  test('a check the exit code cannot vouch for counts by the summary its output prints', () => {
+    const run = (command: string, text: string, isError = false) => signalsFromTool('Bash', { command }, isError ? 'failed' : 'ok', text).map(label)
+    const piped = (text: string) => run('cd web && npm test 2>&1 | tail -20', text)
+    const red = ['tool', 'check:npm test:false'], green = ['tool', 'check:npm test:true']
+    for (const text of [
+      '      Tests  8 failed | 570 passed (583)', '# pass 95\n# fail 1', 'ℹ pass 1\nℹ fail 1', ' 5 pass\n 1 fail', 'BUILD FAILED in 9s',
+      'FAILURE: Build failed with an exception.', 'a.ts(1,2): error TS2322: no', '✖ 3 problems (1 error, 2 warnings)',
+      'test result: FAILED. 1 passed; 1 failed', '--- FAIL: TestX (0.00s)', 'npm error code 1', '\x1b[31m2 failed\x1b[39m',
+    ]) expect(piped(text)).toEqual(red)
+    for (const text of [
+      '      Tests  570 passed | 20 skipped (590)', '# pass 95\n# fail 0', ' 251 pass\n 0 fail', 'BUILD SUCCESSFUL in 10s',
+      '✖ 1 problem (0 errors, 1 warning)', 'test result: ok. 84 passed; 0 failed; 0 ignored', 'ok  \texample.com/x\t0.01s', 'ESLint: No issues found',
+    ]) expect(piped(text)).toEqual(green)
+    expect(run('cd web && npm test', '2 failed', true)).toEqual(red)
+    expect(run('export CI=1; npm test', '12 passed')).toEqual(green)
+  })
+  test('output that says nothing, a pass in a failed call, and several checks at once stay unknown', () => {
+    const run = (command: string, text: string, isError = false) => signalsFromTool('Bash', { command }, isError ? 'failed' : 'ok', text).map(label)
+    expect(run('npm test | tail -1', 'done')).toEqual(['tool'])
+    expect(run('npm test && ./deploy.sh', '12 passed\nno host', true)).toEqual(['tool'])
+    expect(run('npm run lint; npm test', '2 failed')).toEqual(['tool'])
+    expect(run('cat test.log | tail', '2 failed')).toEqual(['tool'])
+  })
+  test('limiters, rtk and Gradle test tasks named after a target are seen through', () => {
+    expect(bash('nice -n 15 gtimeout 20m npm test')).toEqual(['tool', 'check:npm test:true'])
+    expect(bash('rtk proxy npm test')).toEqual(['tool', 'check:npm test:true'])
+    expect(bash('./gradlew :app:jvmTest')).toEqual(['tool', 'check:./gradlew:true'])
+  })
   test('check key drops redirections', () => {
     expect(bash('./gradlew test > /tmp/x.log 2>&1')).toEqual(['tool', 'check:./gradlew test:true'])
     expect(bash('./gradlew test 2>/dev/null >>o.log')).toEqual(['tool', 'check:./gradlew test:true'])

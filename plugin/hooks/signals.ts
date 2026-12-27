@@ -15,8 +15,10 @@ export type Segment = { tokens: string[]; pipedOut: boolean }
 export type Outcome = 'ok' | 'failed' | 'unknown'
 
 const RUNNERS = new Set(['gradle', 'gradlew', './gradlew', 'mvn', './mvnw', 'npm', 'pnpm', 'yarn', 'bun', 'npx', 'pytest', 'cargo', 'go', 'make', 'tsc', 'eslint', 'ruff', 'jest', 'vitest'])
-const CHECK_WORDS = /\b(test|tests|check|lint|build|vet|typecheck|vitest|jest|pytest|tsc|eslint|ruff|clippy)\b/
-const WRAPPERS = new Set(['command', 'sudo', 'time', 'nohup', 'exec', 'then', 'do'])
+const CHECK_WORDS = /\b(test|\w+Test|tests|check|lint|build|vet|typecheck|vitest|jest|pytest|tsc|eslint|ruff|clippy)\b/
+const WRAPPERS = new Set(['command', 'sudo', 'time', 'nohup', 'exec', 'then', 'do', 'rtk', 'proxy'])
+/** Wrappers with arguments of their own before the command: `nice -n 15`, `timeout 20m`. */
+const LIMITERS = new Set(['nice', 'timeout', 'gtimeout'])
 const INSTALLERS = new Set(['install', 'i', 'add', 'remove', 'uninstall', 'update', 'upgrade', 'publish'])
 const REDIRECT = /^(\d*|&)(>>?|<)/
 const VALUE_FLAGS = new Set(['-m', '-F', '--message', '--file', '-C', '-c'])
@@ -114,6 +116,7 @@ const normalise = (seg: string[]) => {
     const t = out[i]
     if (t === undefined) break
     if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(t) || WRAPPERS.has(t)) i++
+    else if (LIMITERS.has(t)) { i++; while (/^-|^\d+[smhd]?$/.test(out[i] ?? '')) i++ }
     else if (t === '(') { opened = true; i++ }
     else if (t.startsWith('(')) { opened = true; out[i] = t.slice(1) }
     else break
@@ -212,6 +215,34 @@ const PUSHED = /^\s*(?:[+*] )?(?:[0-9a-f]{7,40}\.\.\.?[0-9a-f]{7,40}|\[new (?:br
 const PR_OPENED = /^https:\/\/\S+\/pull\/\d+$/gm
 const proofs = (re: RegExp, text: string) => text.match(re)?.length ?? 0
 
+// The summary lines the common runners print: proof of how a check went where the exit code cannot tell, as in
+// `npm test 2>&1 | tail -20`, the way Claude mostly runs them.
+const CHECK_FAILED = [
+  /\b[1-9]\d* (?:failed|failing|failures?)\b/, // vitest, jest, mocha, pytest, playwright, gradle
+  /^\s*(?:[#ℹ] fail [1-9]\d*|[1-9]\d* fail)\s*$/m, // node --test, bun
+  /\bBUILD FAIL(?:ED|URE)\b|^FAILURE: Build failed/m, // gradle, maven
+  /\btest result: FAILED|^error: could not compile/m, // cargo
+  /^(?:--- )?FAIL\b/m, // go, jest
+  /\berror TS\d+:/, // tsc
+  /\([1-9]\d* errors?, \d+ warnings?\)|\bFound [1-9]\d* errors?\b/, // eslint, ruff, tsc
+  /^npm (?:ERR!|error) |^make(?:\[\d+\])?: \*\*\* /m,
+]
+const CHECK_PASSED = [
+  /\b[1-9]\d* (?:passed|passing)\b/,
+  /^\s*(?:[#ℹ] fail 0|0 fail)\s*$/m,
+  /\bBUILD SUCCESS(?:FUL)?\b/,
+  /\btest result: ok\b/,
+  /^ok\s+\S+\s+(?:\d[\d.]*s|\(cached\))/m,
+  /\(0 errors, \d+ warnings?\)|\bFound 0 errors\b|\bNo (?:errors|issues) found\b|^All checks passed/im, // eslint, tsc, mypy, ruff
+]
+
+/** What a check's output says of it; null when it says nothing. Any failure outweighs a pass. */
+function checkVerdict(resultText: string): boolean | null {
+  const text = resultText.replace(/\x1b\[[\d;]*m/g, '')
+  if (CHECK_FAILED.some(re => re.test(text))) return false
+  return CHECK_PASSED.some(re => re.test(text)) ? true : null
+}
+
 function bashSignals(command: string, ok: boolean, resultText: string): Signal[] {
   const raw = splitRaw(command)
   // The exit code speaks for every part only when the parts are joined by && and nothing runs in the background.
@@ -222,6 +253,9 @@ function bashSignals(command: string, ok: boolean, resultText: string): Signal[]
   // Each kind: how many parts ran it, and how many of those the exit code vouches for.
   const ran = { commit: 0, push: 0, pr: 0 }
   const vouched = { commit: 0, push: 0, pr: 0 }
+  // Checks the exit code does not speak for: the output may.
+  const unvouched = new Set<string>()
+  let checks = 0
   for (const { seg, pipedOut } of real) {
     const isVouched = ok && !isChained && !pipedOut
     const cmd = seg[0]!
@@ -232,13 +266,20 @@ function bashSignals(command: string, ok: boolean, resultText: string): Signal[]
       else if (sub === 'push' && !hasFlag(args, ['--dry-run', '-n']) && !resultText.includes('Everything up-to-date')) kind = 'push'
     } else if (cmd === 'gh') {
       if (seg[1] === 'pr' && seg[2] === 'create') kind = 'pr'
-    } else if (!isChained && !pipedOut && isCheck(seg) && (ok || segs.length === 1)) {
-      out.push({ kind: 'check', key: checkKey(seg), ok })
+    } else if (isCheck(seg)) {
+      checks++
+      if (!isChained && !pipedOut && (ok || segs.length === 1)) out.push({ kind: 'check', key: checkKey(seg), ok })
+      else unvouched.add(checkKey(seg))
     }
     if (kind) {
       ran[kind]++
       if (isVouched) vouched[kind]++
     }
+  }
+  // Of several checks, the output does not say which one it speaks for. A pass in a call that failed proves nothing.
+  if (checks === 1 && unvouched.size === 1) {
+    const verdict = checkVerdict(resultText)
+    if (verdict === false || (verdict && ok)) out.push({ kind: 'check', key: [...unvouched][0]!, ok: verdict })
   }
   const proven = {
     commit: proofs(COMMITTED, resultText),

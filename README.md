@@ -81,7 +81,7 @@ Six skills show what kind of work it grew from, each 0 to 99: DEBUGGING (fixed c
 
 Config files are `CLAUDE.md`, `CLAUDE.local.md` and `AGENTS.md` anywhere, plus `settings*.json`, `CLAUDE.md`, `keybindings.json` and files under `agents/`, `commands/`, `skills/`, `hooks/` and `output-styles/` inside a `.claude/` folder. Empty commits and pushes with nothing to send earn nothing.
 
-A check is a test, build, lint or type check run such as `npm test`, `./gradlew build`, `pytest` or `go vet ./...`. Runs without a person at the prompt (`claude -p`, the Agent SDK) earn nothing.
+A check is a test, build, lint or type check run such as `npm test`, `./gradlew build`, `pytest` or `go vet ./...`. When its exit code is hidden, as in `npm test | tail`, the summary it prints decides ("2 failed", "BUILD SUCCESSFUL"); a run that prints none, or several checks in one such command, counts for nothing. Runs without a person at the prompt (`claude -p`, the Agent SDK) earn nothing.
 
 A session is scored when you start your next one, after it has ended. A session that crashed is scored once its last turn is a day old.
 
