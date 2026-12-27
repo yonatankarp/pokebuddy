@@ -23,7 +23,7 @@ export type PanelView = {
   save: Save; tab: PanelTab; releasing: number | null; boxPage: number; boxByNo?: boolean; note: string | null; dex: DexView; today: string; columns: number
 }
 /**
- * What a press does: run a `/buddy` sub-command, change tab, ask or drop a release confirm, turn the box's page or change its
+ * What a press does: run a `/pokebuddy` sub-command, change tab, ask or drop a release confirm, turn the box's page or change its
  * order, move in the Pokédex. A box card's command carries the entry it was drawn with (`at`): it runs only if that entry is still in that place.
  */
 export type PanelActions = {
@@ -108,7 +108,7 @@ const monName = (m: { species: number; nickname: string | null; isShiny: boolean
   (m.nickname ? `${m.nickname} (${species(m.species).name})` : species(m.species).name) + (m.isShiny ? ' ★' : '')
 
 /**
- * The /buddy dialog: tabs along the top, the tab's content, the last reply under it. The terminal draws a
+ * The /pokebuddy dialog: tabs along the top, the tab's content, the last reply under it. The terminal draws a
  * plain Button as `f: Feed`, so hotkeys show there; the app draws native buttons and needs no key hints.
  * `isCase` draws the Pokédex and box as the devices, where there is room for them: not the terminal or the phone.
  */
@@ -302,7 +302,7 @@ function pcBox(els: PanelElements, { save, releasing, boxPage, boxByNo = false, 
   const { Box, Text, Button } = els
   const pages = Math.max(Math.ceil(save.box.length / BOX_PAGE), 1)
   const page = Math.min(Math.max(boxPage, 0), pages - 1)
-  // Each with its place in the whole box: what its buttons and `/buddy switch` count by, in whichever order it is shown.
+  // Each with its place in the whole box: what its buttons and `/pokebuddy switch` count by, in whichever order it is shown.
   const all = save.box.map((m, i) => [m, i] as const)
   // By Pokédex number, duplicates sit together, the strongest of each first; the box itself keeps its order.
   if (boxByNo) all.sort(([a, i], [b, j]) => a.species - b.species || b.level - a.level || i - j)

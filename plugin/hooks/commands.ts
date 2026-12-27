@@ -142,7 +142,7 @@ export type CommandIO = {
   randomSeed: () => number[]
 }
 
-/** `/buddy <args>`: the reply to show. */
+/** `/pokebuddy <args>`: the reply to show. */
 export async function runCommand(io: CommandIO, args: string): Promise<string> {
   const { sub, rest } = parseArgs(args)
   if (sub === 'help') return helpText(COMMAND)
