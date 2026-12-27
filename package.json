@@ -12,10 +12,10 @@
     "screenshots": "tsx scripts/screenshots.ts"
   },
   "devDependencies": {
-    "@types/node": "22.20.7",
+    "@types/node": "22.20.8",
     "@types/pngjs": "6.0.5",
     "pngjs": "7.0.0",
-    "tsx": "4.23.15",
+    "tsx": "4.23.16",
     "typescript": "5.9.3"
   }
 }
