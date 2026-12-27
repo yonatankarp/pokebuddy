@@ -1,7 +1,7 @@
 import { panel, type PanelElements, type PanelView } from '../plugin/hooks/render/panel.tsx'
 
 /**
- * The /buddy panel as the desktop app lays it out, drawn as SVG for the README: flex boxes in pixels, native-looking
+ * The /pokebuddy panel as the desktop app lays it out, drawn as SVG for the README: flex boxes in pixels, native-looking
  * buttons, Svg leaves nested as they are. An approximation of the app's renderer, not a copy of it: a monospace font
  * so text measures exactly, a cell CELL pixels wide and spacing rows ROW pixels tall.
  */
@@ -152,7 +152,7 @@ function lay(n: Node, max: number): Laid {
   return n.type === 'Markdown' ? markdown(n, max) : n.type === 'Text' ? text(n, max) : n.type === 'Button' ? button(n) : n.type === 'Svg' ? svg(n) : box(n, max)
 }
 
-/** The /buddy panel on `view`'s tab as the desktop app draws it, `width` pixels wide, on its dark theme. */
+/** The /pokebuddy panel on `view`'s tab as the desktop app draws it, `width` pixels wide, on its dark theme. */
 export function renderDesktopPanel(view: PanelView, width = 640): string {
   const noop = { run: () => {}, tab: () => {}, releasing: () => {}, box: () => {}, sort: () => {}, dex: () => {} }
   const laid = box({ type: 'Box', props: { flexDirection: 'column' }, children: [panel(els, view, noop, true, true)] }, width, width)

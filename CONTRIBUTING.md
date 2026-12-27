@@ -1,6 +1,6 @@
 # Contributing
 
-The plugin is `pokebuddy` and its command is `/buddy`.
+The plugin is `pokebuddy` and its command is `/pokebuddy`.
 
 ## Layout
 
