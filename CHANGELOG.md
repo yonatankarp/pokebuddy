@@ -1,12 +1,9 @@
 # Changelog
 
-## 1.6.1 (2026-12-27)
-
-- DEBUGGING grows now. A failing check was only noticed when it was the whole command, and Claude nearly always runs them as `cd app && npm test 2>&1 | tail -20`, so no failure was recorded and no fix counted: the skill, its Thunder Stones and its wild Pokémon stayed at zero. When the exit code can't tell, the summary the check prints now does ("2 failed", "BUILD SUCCESSFUL"), for the common test runners, Gradle, Maven, Cargo, Go, tsc and ESLint. The output is read on the spot and never saved. Checks run through `nice`, `timeout` or `rtk` count too, and so do Gradle tasks such as `jvmTest`. Past fixes can't be credited, because their failures were never saved.
-
-## 1.6.0 (2026-12-27)
+## 2.0.0 (2026-12-27)
 
 - **The command is now `/pokebuddy`, not `/buddy`.** Claude Code has a `/buddy` command of its own for its pets, and the two clashed. Every sub-command works as before under the new name: `/pokebuddy box`, `/pokebuddy feed` and so on. Your Pokémon, box and settings are untouched. `/buddy` no longer reaches this mod.
+- DEBUGGING grows now. A failing check was only noticed when it was the whole command, and Claude nearly always runs them as `cd app && npm test 2>&1 | tail -20`, so no failure was recorded and no fix counted: the skill, its Thunder Stones and its wild Pokémon stayed at zero. When the exit code can't tell, the summary the check prints now does ("2 failed", "BUILD SUCCESSFUL"), for the common test runners, Gradle, Maven, Cargo, Go, tsc and ESLint. The output is read on the spot and never saved. Checks run through `nice`, `timeout` or `rtk` count too, and so do Gradle tasks such as `jvmTest`. Past fixes can't be credited, because their failures were never saved.
 
 ## 1.5.7 (2026-12-03)
 
