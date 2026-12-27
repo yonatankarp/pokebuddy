@@ -158,7 +158,7 @@ export function renderScene(view: BandView, maxRows: number, columns: number): s
   return toSvg([...rows, [], prompt])
 }
 
-/** The /buddy panel on `view`'s tab, in a rounded frame as the terminal seats a pane. */
+/** The /pokebuddy panel on `view`'s tab, in a rounded frame as the terminal seats a pane. */
 export function renderPanel(view: PanelView): string {
   const noop = { run: () => {}, tab: () => {}, releasing: () => {}, box: () => {}, sort: () => {}, dex: () => {} }
   const framed: Node = { type: 'Box', props: { borderStyle: 'round', borderDimColor: true }, children: [panel(els, view, noop, false) as unknown as Node] }

@@ -13,7 +13,7 @@ describe('commands', () => {
   })
   test('the removed save commands are gone from help and show it instead', () => {
     for (const sub of ['export', 'import', 'restore', 'reset']) {
-      expect(helpText('buddy')).not.toContain(`/buddy ${sub}`)
+      expect(helpText('pokebuddy')).not.toContain(`/pokebuddy ${sub}`)
       expect(parseArgs(`${sub} confirm`).sub).toBe('help')
     }
   })
@@ -58,7 +58,7 @@ describe('commands', () => {
   })
   test('help names every sub-command', () => {
     for (const sub of ['stats', 'dex', 'feed', 'use', 'stop', 'toggle', 'quiet', 'nickname']) {
-      expect(helpText('buddy')).toContain(`/buddy ${sub}`)
+      expect(helpText('pokebuddy')).toContain(`/pokebuddy ${sub}`)
     }
   })
   test('stats shows a broken feed streak as 0, and the Leaf Stone progress with it', () => {

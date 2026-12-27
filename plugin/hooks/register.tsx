@@ -76,7 +76,7 @@ async function loadFresh($: EngineInterface): Promise<Save | null> {
     const name = species(save.species).name
     $.ui.toast(parsed.kind === 'corrupt'
       ? `Your pokebuddy save could not be read; it was kept aside. A wild ${name} appeared!`
-      : `A wild ${name} appeared! Type /buddy to meet it.`)
+      : `A wild ${name} appeared! Type /pokebuddy to meet it.`)
     return save
   }
   if (!blocked.isToasted) {
@@ -103,7 +103,7 @@ async function announce($: EngineInterface, events: readonly GameEvent[], save: 
     if (ev.kind === 'stone') $.ui.toast(`You found a ${stoneName(ev.stone)}!`)
     if (ev.kind === 'evolved') $.ui.toast(`Congratulations! ${species(ev.from).name} evolved into ${species(ev.to).name}!`)
     if (ev.kind === 'max') $.ui.toast('Level 100!')
-    if (ev.kind === 'caught') $.ui.toast(`A wild ${species(ev.species).name}${ev.isShiny ? ' ★' : ''} appeared! Caught it. /buddy to see your box.`)
+    if (ev.kind === 'caught') $.ui.toast(`A wild ${species(ev.species).name}${ev.isShiny ? ' ★' : ''} appeared! Caught it. /pokebuddy to see your box.`)
   }
   if (events.some(e => e.kind === 'level' || e.kind === 'evolved' || e.kind === 'evolving' || e.kind === 'caught')) {
     const now = await $.clock.now()
@@ -202,7 +202,7 @@ export const register: Register = (on, options) => {
     blocked.isToasted = false
     isInteractive = e.isInteractive || await hasAppClient($)
     isJudgeDone = false
-    await $.command.register({ name: 'buddy', description: 'Your Gen 1 Pokémon buddy: stats, dex, feed, evolve' })
+    await $.command.register({ name: 'pokebuddy', description: 'Your Gen 1 Pokémon buddy: stats, dex, feed, evolve' })
     // A reload or exit inside the evolution window drops its timer; finish it now.
     const loaded = await mutate($, s => (s.evolution ? finishEvolution(s) : { save: s }))
     if (isInteractive) { isJudgeDone = true; await judgeEnded($, model, loaded?.save ?? null) }
@@ -284,16 +284,16 @@ export const register: Register = (on, options) => {
       $.clock.after(0, async () => {
         if (!(await read($, saveAtom))?.speechOn) return
         const line = await speak(clients($), model, save, facts, talk)
-        // A /buddy quiet while the model answered wins: the line is dropped.
+        // A /pokebuddy quiet while the model answered wins: the line is dropped.
         if ((await read($, saveAtom))?.speechOn) await update($, bubbleAtom, () => line)
       })
     }
     return result
   }).catch(($, e, next) => next(e))
 
-  on('command.run', { command: 'buddy' }, async ($, e) => {
+  on('command.run', { command: 'pokebuddy' }, async ($, e) => {
     const io = commandIO($, isInteractive)
-    // Bare /buddy opens the panel, a mistyped one on its Help tab saying so, and a bare box or dex on that tab,
+    // Bare /pokebuddy opens the panel, a mistyped one on its Help tab saying so, and a bare box or dex on that tab,
     // dex with a caught Pokémon on its entry: the app may drop presses on the tabs, so typing reaches each.
     // Where no surface can show it (a headless run), the same as text.
     const { sub, rest } = parseArgs(e.args)
@@ -340,7 +340,7 @@ export const register: Register = (on, options) => {
       releasing: index => { void update($, releasingAtom, () => index) },
       // A release question or a reply on the page left would be out of place: turning the page drops both.
       box: page => { void update($, boxAtom, () => page); void update($, releasingAtom, () => null); void update($, noteAtom, () => null) },
-      // A new order starts on its first page, the same as a typed `/buddy box`.
+      // A new order starts on its first page, the same as a typed `/pokebuddy box`.
       sort: byNo => {
         void update($, boxByNoAtom, () => byNo); void update($, boxAtom, () => 0); void update($, releasingAtom, () => null); void update($, noteAtom, () => null)
       },

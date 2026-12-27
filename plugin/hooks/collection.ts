@@ -76,7 +76,7 @@ export function switchTo(save: Save, index: number): { save: Save; error?: strin
   const next = save.box[index]
   if (!next) return { save, error: 'There is no Pokémon at that place in the box.' }
   // An evolution belongs to the Pokémon on screen: it finishes or is stopped first.
-  if (save.evolution) return { save, error: `${species(save.species).name} is evolving. Wait for it, or /buddy stop first.` }
+  if (save.evolution) return { save, error: `${species(save.species).name} is evolving. Wait for it, or /pokebuddy stop first.` }
   const box = [...save.box]
   box[index] = boxed(save)
   return { save: { ...save, ...next, box, evolution: null, cancelledAtLevel: null } }

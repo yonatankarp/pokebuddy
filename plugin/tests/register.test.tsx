@@ -73,7 +73,7 @@ const endTurn = ($: Engine, agentId?: string) =>
 type Stored = { expBySource: Record<string, number>; pendingLog: string[]; counters: Record<string, number>; species: number; evolution: unknown; level: number }
 
 const run = (args: string) => ({
-  command: 'buddy', args, origin: { kind: 'composer' as const }, presentation: { isFullscreen: false, columns: 120 },
+  command: 'pokebuddy', args, origin: { kind: 'composer' as const }, presentation: { isFullscreen: false, columns: 120 },
 })
 
 /** The kit does not start a session on its own: raise `session.start` as a session opening does. */
@@ -89,7 +89,7 @@ describe('register', () => {
     await $.command.run(run('stats'))
     const save = store.get('save') as { level: number; species: number } | undefined
     expect(save?.level).toBe(1)
-    expect(toasts).toEqual([`A wild ${species(save!.species).name} appeared! Type /buddy to meet it.`])
+    expect(toasts).toEqual([`A wild ${species(save!.species).name} appeared! Type /pokebuddy to meet it.`])
   })
 
   test('a future-version save is left untouched and commands say read-only', async ($, on) => {
@@ -314,11 +314,11 @@ describe('register', () => {
   })
 
   test('the command name the hooks spell literally is COMMAND', () => {
-    expect(COMMAND).toBe('buddy')
+    expect(COMMAND).toBe('pokebuddy')
   })
 
   test('only the person\'s own prompts earn prompt EXP', () => {
-    expect(countsAsPrompt({ text: '/buddy feed', origin: { kind: 'composer' } })).toBe(false)
+    expect(countsAsPrompt({ text: '/pokebuddy feed', origin: { kind: 'composer' } })).toBe(false)
     expect(countsAsPrompt({ text: 'fix it', origin: { kind: 'plugin', name: 'x' } })).toBe(false)
     expect(countsAsPrompt({ text: 'fix it', origin: { kind: 'task-notification' } })).toBe(false)
     expect(countsAsPrompt({ text: 'fix it', origin: { kind: 'scheduled-trigger' } })).toBe(false)
@@ -512,7 +512,7 @@ describe('register', () => {
     expect(store.get('save')).toEqual(s)
   })
 
-  test('a headless /buddy feed earns nothing', async ($, on) => {
+  test('a headless /pokebuddy feed earns nothing', async ($, on) => {
     const s = freshSave([1, 2, 3, 4])
     const store = world(on, { save: s })
     mock.clock(on, { now: NOON })
@@ -540,7 +540,7 @@ describe('register', () => {
     expect((await $.command.run(run('stats'))).text).not.toMatch(/could not be read/)
   })
 
-  test('a /buddy quiet while the model answers keeps the bubble away', async ($, on) => {
+  test('a /pokebuddy quiet while the model answers keeps the bubble away', async ($, on) => {
     world(on, { save: pika() })
     loop(on)
     const clock = mock.clock(on, { now: NOON })
@@ -559,7 +559,7 @@ describe('register', () => {
     }
   })
 
-  test('a /buddy quiet that lands while the model is answering drops the line', async ($, on) => {
+  test('a /pokebuddy quiet that lands while the model is answering drops the line', async ($, on) => {
     world(on, { save: pika() })
     loop(on)
     const clock = mock.clock(on, { now: NOON })
@@ -610,8 +610,8 @@ describe('register', () => {
     world(on, { save: freshSave([1, 2, 3, 4]) })
     mock.clock(on, { now: NOON })
     await start($)
-    expect((await $.command.run(run('help'))).text).toMatch(/\/buddy feed/)
-    expect((await $.command.run(run('dance'))).text).toMatch(/\/buddy stats/)
+    expect((await $.command.run(run('help'))).text).toMatch(/\/pokebuddy feed/)
+    expect((await $.command.run(run('dance'))).text).toMatch(/\/pokebuddy stats/)
     expect((await $.command.run(run('dex 25'))).text).toMatch(/#025 PIKACHU/)
     expect((await $.command.run(run('dex nothing'))).text).toMatch(/No Gen 1 Pokémon/)
   })
@@ -779,7 +779,7 @@ describe('register', () => {
   const hasSvg = async (ui: Awaited<ReturnType<typeof pane>>, alt: string) =>
     (await ui.findAll({ type: 'Svg' })).some(e => e.props.alt === alt)
 
-  test('bare /buddy opens the panel, and the stats as text where it cannot be placed', async ($, on) => {
+  test('bare /pokebuddy opens the panel, and the stats as text where it cannot be placed', async ($, on) => {
     world(on, { save: pika() })
     let opened: unknown = null
     let isPlaced = true
@@ -791,7 +791,7 @@ describe('register', () => {
     expect((await $.command.run(run('dance'))).text).toBeUndefined()
     const ui = await pane($, 'terminal')
     expect(await ui.find({ type: 'Text', text: /Typed commands/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /\/buddy dance is not a command/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /\/pokebuddy dance is not a command/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /Esc to close/ })).toBeDefined()
     await ui.unmount()
     expect((await $.command.run(run(''))).text).toBeUndefined()
@@ -800,7 +800,7 @@ describe('register', () => {
     await reopened.unmount()
     isPlaced = false
     expect((await $.command.run(run(''))).text).toContain('PIKACHU')
-    expect((await $.command.run(run('dance'))).text).toContain('/buddy dance is not a command.\n/buddy stats')
+    expect((await $.command.run(run('dance'))).text).toContain('/pokebuddy dance is not a command.\n/pokebuddy stats')
   })
 
   test('box and dex open the panel on their tab, dex on a caught one its entry, and as text where it cannot be placed', async ($, on) => {
@@ -917,7 +917,7 @@ describe('register', () => {
     expect([await has(10), await has(11)]).toEqual([true, false])
     await ui.press({ key: 'box-next' })
     expect(await at('BOX 2')).toBe(true)
-    // The buttons keep each Pokémon's place in the whole box, which `/buddy switch` counts by.
+    // The buttons keep each Pokémon's place in the whole box, which `/pokebuddy switch` counts by.
     expect([await has(10), await has(11), await has(21), await has(22)]).toEqual([false, true, true, false])
     // The reply is drawn on the page it answers, and turning the page drops it.
     await ui.press({ key: key('switch', 11) })

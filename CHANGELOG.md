@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.0 (2026-12-27)
+
+- **The command is now `/pokebuddy`, not `/buddy`.** Claude Code has a `/buddy` command of its own for its pets, and the two clashed. Every sub-command works as before under the new name: `/pokebuddy box`, `/pokebuddy feed` and so on. Your Pokémon, box and settings are untouched. `/buddy` no longer reaches this mod.
+
 ## 1.5.7 (2026-12-03)
 
 - In the desktop app and VS Code, the Box's buttons were invisible: the app draws its buttons in white on a clear fill, and the cards and header are white. Switch and Release now sit under each card on the green wall, and ◀ ▶ and Sort in a row under the header. The Buddy tab's Compact view, Mute and a fed Feed were invisible on its light screen the same way; its buttons now sit over the screen.
