@@ -19,18 +19,19 @@ describe('roll', () => {
   test('rates over 100k seeds are within tolerance', () => {
     const gen = sfc32([42, 42, 42, 42])
     const seed = () => [0, 0, 0, 0].map(() => Math.floor(gen() * 2 ** 32))
-    let legendary = 0, shiny = 0, single = 0
+    let legendary = 0, shiny = 0, single = 0, evolved = 0
     const N = 100000
     for (let i = 0; i < N; i++) {
       const r = rollFrom(seed())
       const s = POKEDEX[r.species - 1]!
-      expect(s.evolvesFrom).toBe(null)
+      if (s.evolvesFrom !== null) evolved++ // counted, not asserted here: 100k expects outlast the test's 5 s
       if (LEGENDARIES.has(r.species)) legendary++
       else if (s.evolutions.length === 0) single++
       if (r.isShiny) shiny++
     }
     const total = POKEDEX.reduce((a, s) => a + rollWeight(s), 0)
     const singleWeight = POKEDEX.filter(s => rollWeight(s) === 0.33).length * 0.33
+    expect(evolved).toBe(0)
     expect(legendary > 0).toBe(true)
     expect(Math.abs(legendary / N - 0.1 / total) < 0.0005).toBe(true)
     expect(Math.abs(single / N - singleWeight / total) < 0.01).toBe(true)

@@ -1,4 +1,4 @@
-export const COMMAND = 'buddy'
+export const COMMAND = 'pokebuddy'
 export const SPEECH_TIMEOUT_MS = 4000
 export const JUDGE_TIMEOUT_MS = 15000
 export const FLASH_MS = 6000
