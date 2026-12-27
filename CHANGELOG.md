@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.8 (2026-12-27)
+
+- DEBUGGING grows now. A failing check was only noticed when it was the whole command, and Claude nearly always runs them as `cd app && npm test 2>&1 | tail -20`, so no failure was recorded and no fix counted: the skill, its Thunder Stones and its wild Pokémon stayed at zero. When the exit code can't tell, the summary the check prints now does ("2 failed", "BUILD SUCCESSFUL"), for the common test runners, Gradle, Maven, Cargo, Go, tsc and ESLint. The output is read on the spot and never saved. Checks run through `nice`, `timeout` or `rtk` count too, and so do Gradle tasks such as `jvmTest`. Past fixes can't be credited, because their failures were never saved.
+
 ## 1.5.7 (2026-12-03)
 
 - In the desktop app and VS Code, the Box's buttons were invisible: the app draws its buttons in white on a clear fill, and the cards and header are white. Switch and Release now sit under each card on the green wall, and ◀ ▶ and Sort in a row under the header. The Buddy tab's Compact view, Mute and a fed Feed were invisible on its light screen the same way; its buttons now sit over the screen.
