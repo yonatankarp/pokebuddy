@@ -5,7 +5,7 @@ import { ENCOUNTERS_PER_DAY } from '../hooks/collection'
 import { COMMAND, EVOLVE_MS } from '../hooks/config'
 import { species } from '../hooks/data/dex'
 import { expForLevel } from '../hooks/exp'
-import { boxKey } from '../hooks/render/panel'
+import { boxKey, cardKey } from '../hooks/render/panel'
 import { freshSave, type Save } from '../hooks/state'
 
 const usage = { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }
@@ -884,17 +884,16 @@ describe('register', () => {
     await ui.press({ key: 'dex-data' })
     expect(await ui.find({ type: 'Text', text: 'No.092' })).toBeDefined()
     await ui.press({ key: 'tab:box' })
-    const key = (kind: Parameters<typeof boxKey>[0], i: number) => boxKey(kind, (store.get('save') as Save).box[i]!, i)
-    await ui.press({ key: key('switch', 0) })
+    await ui.press({ key: cardKey('left', 0) })
     expect((store.get('save') as { species: number }).species).toBe(92)
     // The reply is drawn in the box, under its header, and the old buddy is named.
     expect(await ui.find({ type: 'Text', text: /^GASTLY.* is your buddy now\. PIKACHU went to the box\.$/ })).toBeDefined()
-    await ui.press({ key: key('release', 0) })
+    await ui.press({ key: cardKey('right', 0) })
     expect(await ui.find({ type: 'Text', text: /go for good/ })).toBeDefined()
-    await ui.press({ key: 'release-no' })
+    await ui.press({ key: cardKey('right', 0) })
     expect((store.get('save') as { box: unknown[] }).box).toHaveLength(1)
-    await ui.press({ key: key('release', 0) })
-    await ui.press({ key: key('release-yes', 0) })
+    await ui.press({ key: cardKey('right', 0) })
+    await ui.press({ key: cardKey('left', 0) })
     expect((store.get('save') as { box: unknown[] }).box).toHaveLength(0)
     await ui.unmount()
   })
@@ -907,8 +906,7 @@ describe('register', () => {
     await start($)
     await $.command.run(run('box'))
     const ui = await pane($, 'desktop')
-    const key = (kind: Parameters<typeof boxKey>[0], i: number) => boxKey(kind, (store.get('save') as Save).box[i]!, i)
-    const has = async (i: number) => (await ui.find({ key: key('switch', i) })) !== undefined
+    const has = async (i: number) => (await ui.find({ key: `m-${i}` })) !== undefined
     const sprites = async () => (await ui.findAll({ type: 'Svg' })).length
     const at = async (text: string) => (await ui.find({ type: 'Text', text })) !== undefined
     // However many are boxed, a drawing carries 12 sprites: the whole box of 139 was 1.5 MB at every press.
@@ -920,9 +918,9 @@ describe('register', () => {
     // The buttons keep each Pokémon's place in the whole box, which `/pokebuddy switch` counts by.
     expect([await has(10), await has(11), await has(21), await has(22)]).toEqual([false, true, true, false])
     // The reply is drawn on the page it answers, and turning the page drops it.
-    await ui.press({ key: key('switch', 11) })
+    await ui.press({ key: cardKey('left', 0) })
     expect(await at('GASTLY is your buddy now. PIKACHU went to the box.')).toBe(true)
-    await ui.press({ key: key('release', 11) })
+    await ui.press({ key: cardKey('right', 0) })
     expect(await ui.find({ type: 'Text', text: /go for good/ })).toBeDefined()
     // The arrows under the cards turn it too.
     await ui.press({ key: 'box-next-foot' })
@@ -959,27 +957,26 @@ describe('register', () => {
     await $.command.run(run('box'))
     const ui = await pane($, 'desktop')
     const box = () => (store.get('save') as Save).box
-    const abra = (kind: Parameters<typeof boxKey>[0]) => boxKey(kind, box()[11]!, 11)
     // Caught last, Abra is on page 2; by number (63 before 92) it leads page 1, and the order is the panel's alone.
-    expect(await ui.find({ key: abra('switch') })).toBeUndefined()
+    expect(await ui.find({ key: 'm-11' })).toBeUndefined()
     await ui.press({ key: 'box-sort' })
-    expect(await ui.find({ key: abra('switch') })).toBeDefined()
+    expect(await ui.find({ key: 'm-11' })).toBeDefined()
     expect(await ui.find({ key: 'box-sort', text: 'Sort by catch' })).toBeDefined()
     expect(box()[11]!.species).toBe(63)
-    await ui.press({ key: abra('release') })
-    await ui.press({ key: abra('release-yes') })
+    await ui.press({ key: cardKey('right', 0) })
+    await ui.press({ key: cardKey('left', 0) })
     expect(box().map(m => m.species)).toEqual(Array.from({ length: 11 }, () => 92))
     await ui.unmount()
   })
 
-  test('a box button is keyed by its Pokémon: after a release moves the rest up, an old key finds none', async ($, on) => {
+  test('a box row\'s button in the terminal is keyed by its Pokémon: after a release moves the rest up, an old key finds none', async ($, on) => {
     const mon = (id: number) => ({ species: id, isShiny: false, personality: 'brave' as const, nickname: null, level: 1, exp: 0 })
     const store = world(on, { save: { ...pika(), box: [mon(92), mon(63)] } })
     on('ui.open', async () => ({ value: { isPlaced: true as const } }))
     mock.clock(on, { now: NOON })
     await start($)
     await $.command.run(run('box'))
-    const ui = await pane($, 'desktop')
+    const ui = await pane($, 'terminal')
     const box = () => (store.get('save') as Save).box
     const abra = boxKey('release', box()[1]!, 1)
     expect(await ui.find({ key: abra })).toBeDefined()
@@ -989,10 +986,39 @@ describe('register', () => {
     // Abra moved to the first place: a press drawn before the release no longer reaches whoever is second.
     expect(await ui.find({ key: abra })).toBeUndefined()
     expect(await ui.find({ key: boxKey('release', box()[0]!, 0) })).toBeDefined()
-    // Another session changes the box under the drawing: the card's press finds another Pokémon in its place and does nothing.
+    // Another session changes the box under the drawing: the row's press finds another Pokémon in its place and does nothing.
     const shown = box()[0]!
     store.set('save', { ...(store.get('save') as Save), box: [mon(92), shown] })
     await ui.press({ key: boxKey('switch', shown, 0) })
+    expect((store.get('save') as Save).species).toBe(25)
+    expect(await ui.find({ type: 'Text', text: /changed meanwhile; nothing was done/ })).toBeDefined()
+    await ui.unmount()
+  })
+
+  test('a press on a box card leaves a button with the pressed key on it, so the app keeps the focus and the scroll', async ($, on) => {
+    const mon = (id: number) => ({ species: id, isShiny: false, personality: 'brave' as const, nickname: null, level: 1, exp: 0 })
+    const store = world(on, { save: { ...pika(), box: [mon(92), mon(63), mon(16)] } })
+    on('ui.open', async () => ({ value: { isPlaced: true as const } }))
+    mock.clock(on, { now: NOON })
+    await start($)
+    await $.command.run(run('box'))
+    const ui = await pane($, 'desktop')
+    const box = () => (store.get('save') as Save).box.map(m => m.species)
+    const label = async (kind: 'left' | 'right') => (await ui.find({ key: cardKey(kind, 1) }))?.text
+    await ui.press({ key: cardKey('right', 1) })
+    // The pressed key is on Keep, so a second Enter lets nothing go.
+    expect([await label('left'), await label('right')]).toEqual(['Release', 'Keep'])
+    await ui.press({ key: cardKey('right', 1) })
+    expect([await label('left'), await label('right')]).toEqual(['Switch', 'Release'])
+    expect(box()).toEqual([92, 63, 16])
+    // Let go, the next one moves into its place, under the same keys, with nothing asked of it.
+    await ui.press({ key: cardKey('right', 1) })
+    await ui.press({ key: cardKey('left', 1) })
+    expect(box()).toEqual([92, 16])
+    expect([await label('left'), await label('right')]).toEqual(['Switch', 'Release'])
+    // Another session changes the box under the drawing: the card's press finds another Pokémon in its place and does nothing.
+    store.set('save', { ...(store.get('save') as Save), box: [mon(92), mon(63), mon(16)] })
+    await ui.press({ key: cardKey('left', 1) })
     expect((store.get('save') as Save).species).toBe(25)
     expect(await ui.find({ type: 'Text', text: /changed meanwhile; nothing was done/ })).toBeDefined()
     await ui.unmount()

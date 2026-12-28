@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.1 (2026-12-28)
+
+- In the desktop app and VS Code, pressing Release in the Box no longer jumps the panel to the top. The press swaps the card's buttons, and the app, finding the pressed one gone, went to the tabs. A card's buttons now keep their identity through a press, so Release, Keep and Switch leave the panel where it is.
+
 ## 2.0.0 (2026-12-27)
 
 - **The command is now `/pokebuddy`, not `/buddy`.** Claude Code has a `/buddy` command of its own for its pets, and the two clashed. Every sub-command works as before under the new name: `/pokebuddy box`, `/pokebuddy feed` and so on. Your Pokémon, box and settings are untouched. `/buddy` no longer reaches this mod.
