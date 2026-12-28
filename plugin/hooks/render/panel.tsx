@@ -32,11 +32,20 @@ export type PanelActions = {
 }
 
 /**
- * A box button's key: its place and a tag of the whole entry. A press is found by key in the newest drawing, so one
- * made on a card that has since moved (a release shifts the rest up) finds nothing, not the Pokémon now in that place.
+ * A box row's button key, in the list the terminal and the phone draw: its place and a tag of the whole entry. A press is found
+ * by key in the newest drawing, so one made on a row that has since moved (a release shifts the rest up) finds nothing, not the
+ * Pokémon now in that place.
  */
 export const boxKey = (kind: 'switch' | 'release' | 'release-yes', m: object, i: number) =>
   `${kind}:${i}:${[...JSON.stringify(m)].reduce((h, c) => ((h * 33) ^ c.charCodeAt(0)) >>> 0, 5381).toString(36)}`
+
+/**
+ * A card's two button keys on the app's box, by its place on the page. The app keeps the focus on the key pressed, and with that
+ * key gone scrolls up to the tabs, so whatever a press puts on the card has the same two: Keep in Release's place, and the
+ * confirm in Switch's, never in Release's, or Enter twice would let one go. Each press runs its own drawing's `onPress`, which
+ * carries its Pokémon and checks it is still there.
+ */
+export const cardKey = (kind: 'left' | 'right', at: number) => `card-${kind}:${at}`
 
 const TABS: [PanelTab, string][] = [['buddy', 'Buddy'], ['box', 'Box'], ['dex', 'Pokédex'], ['commands', 'Help']]
 // A Pokédex page is two columns of 13, as narrow as the docked pane and 151 in six pages.
@@ -351,13 +360,13 @@ function pcBox(els: PanelElements, { save, releasing, boxPage, boxByNo = false, 
       )}
       <Box key="cards" flexDirection="row" flexWrap="wrap" justifyContent="center" marginTop={1}>
         {card('buddy', save, true, <Text key="note" color={FADED}>Earning EXP</Text>, null)}
-        {shown.map(([m, i]) => card(`m-${i}`, m, false, releasing === i ? <Text key="ask" color={CASE}>Let it go for good?</Text> : null, releasing === i ? [
-          <Box key="yes" marginRight={1}><Button key={boxKey('release-yes', m, i)} variant="primary" onPress={() => { act.releasing(null); act.run(`release ${i + 1} confirm`, { index: i, mon: m }) }}>Release</Button></Box>,
-          <Button key="release-no" onPress={() => act.releasing(null)}>Keep</Button>,
+        {shown.map(([m, i], at) => card(`m-${i}`, m, false, releasing === i ? <Text key="ask" color={CASE}>Let it go for good?</Text> : null, releasing === i ? [
+          <Box key="yes" marginRight={1}><Button key={cardKey('left', at)} variant="primary" onPress={() => { act.releasing(null); act.run(`release ${i + 1} confirm`, { index: i, mon: m }) }}>Release</Button></Box>,
+          <Button key={cardKey('right', at)} onPress={() => act.releasing(null)}>Keep</Button>,
         ] : [
-          <Box key="go" marginRight={1}><Button key={boxKey('switch', m, i)} dimColor={save.evolution !== null} onPress={() => { act.releasing(null); act.run(`switch ${i + 1}`, { index: i, mon: m }) }}>Switch</Button></Box>,
+          <Box key="go" marginRight={1}><Button key={cardKey('left', at)} dimColor={save.evolution !== null} onPress={() => { act.releasing(null); act.run(`switch ${i + 1}`, { index: i, mon: m }) }}>Switch</Button></Box>,
           // Not dimmed: dim reads as disabled, and the question after it is the safety.
-          <Button key={boxKey('release', m, i)} onPress={() => act.releasing(i)}>Release</Button>,
+          <Button key={cardKey('right', at)} onPress={() => act.releasing(i)}>Release</Button>,
         ]))}
       </Box>
       {/* Again under the cards, so the next page is a press away from the bottom of this one. */}
